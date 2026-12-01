@@ -199,15 +199,15 @@ stretch_goals:
   - threshold: 7777
     title: "Lucky  Sevens"
     description: "Wish us the luck (and funding) we need for our full festival run! \nOur first tier gives us the funding we need to launch a years worth of submissions and fees for indie film festivals across the globe."
-    status: "unlocked"
+    status: "revealed"
   - threshold: 8888
     title: "Crazy 8's"
     description: "A crazy amount of support from this generous community!\nAll remaining funding goes toward providing amenities for our Cast and Crew. We can provide better meals, locations, equipment, and even cast more background actors to flesh out the world."
-    status: "unlocked"
+    status: "revealed"
   - threshold: 10000
     title: "The Perfect Jackpot!"
     description: "To give you all the Perfect Casino you deserve, we've got to put together the Jackpot, baby!\nAt this incredible amount of funding, we're able to go the extra mile and take the risks needed to make the perfect film exactly to our vision.\nWe'll be able to buy our crew much needed safety nets, like extra filmstock, so that we are able to go for the shots we deemed too risky, or the bonus scenes cut for time. \nWinning the Jackpot means no cut corners, no lowering the bar, and a whole lot more good times for you. Thank you!"
-    status: "unlocked"
+    status: "revealed"
 ongoing_items: []
 diary: []
 decisions: []
