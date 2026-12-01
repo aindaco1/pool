@@ -195,14 +195,26 @@ tiers:
     stackable: false
     category: "digital"
     late_support: false
-stretch_goals: []
+stretch_goals:
+  - threshold: 7777
+    title: "Lucky  Sevens"
+    description: "Wish us the luck (and funding) we need for our full festival run! \nOur first tier gives us the funding we need to launch a years worth of submissions and fees for indie film festivals across the globe."
+    status: "revealed"
+  - threshold: 8888
+    title: "Crazy 8's"
+    description: "A crazy amount of support from this generous community!\nAll remaining funding goes toward providing amenities for our Cast and Crew. We can provide better meals, locations, equipment, and even cast more background actors to flesh out the world."
+    status: "revealed"
+  - threshold: 10000
+    title: "The Perfect Jackpot!"
+    description: "To give you all the Perfect Casino you deserve, we've got to put together the Jackpot, baby!\nAt this incredible amount of funding, we're able to go the extra mile and take the risks needed to make the perfect film exactly to our vision.\nWe'll be able to buy our crew much needed safety nets, like extra filmstock, so that we are able to go for the shots we deemed too risky, or the bonus scenes cut for time. \nWinning the Jackpot means no cut corners, no lowering the bar, and a whole lot more good times for you. Thank you!"
+    status: "unlocked"
 ongoing_items: []
 diary: []
 decisions: []
 instagram: "https://www.instagram.com/concho_pearl_films/"
 shopping: {"availability_date":"2027-04-05"}
-_pool_draft_base_hash: "b5c49036e72852a626918aa1ab30951f98de6b131fbe74eb1761fbd1ee3e5a65"
-_pool_draft_saved_at: "2026-11-07T20:55:11.369Z"
+_pool_draft_base_hash: "9f7aee9feb595ef8c0c7386bb86743b80bb1f5e647e50ec0a47c07ee460501a9"
+_pool_draft_saved_at: "2026-12-01T18:53:12.655Z"
 hero_video: "https://youtu.be/igSerwszSe0"
 campaign_background: "/assets/images/campaigns/how-to-run-a-perfect-casino/background-20261106-061313-2ca0861e.jpg"
 progress_background: "/assets/images/campaigns/how-to-run-a-perfect-casino/progress-20261106-065549-44ca9ccb.jpg"
