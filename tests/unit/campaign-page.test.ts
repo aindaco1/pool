@@ -411,7 +411,7 @@ describe('campaign page script', () => {
 
     video.dispatchEvent(new Event('progress'));
     const bufferBar = document.querySelector('.hero__video-buffer-bar') as HTMLElement;
-    expect(bufferBar.classList.contains('hero__video-buffer-bar--w-50')).toBe(true);
+    expect(bufferBar.classList.contains('u-width-pct-50')).toBe(true);
 
     const playButton = document.getElementById('hero-video-play') as HTMLButtonElement;
     const loading = document.getElementById('hero-video-loading') as HTMLElement;

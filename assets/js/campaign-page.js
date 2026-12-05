@@ -9,7 +9,7 @@ if (!bootScript) {
   return;
 }
 
-const WIDTH_CLASS_PREFIX = 'hero__video-buffer-bar--w-';
+const WIDTH_CLASS_PREFIX = 'u-width-pct-';
 const SHARE_QUERY_ALLOWLIST = new Set([
   'ref',
   'referral',
