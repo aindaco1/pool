@@ -804,6 +804,57 @@ describe('admin dashboard foundation', () => {
     expect(adminScript).toContain("scope === 'campaign' ? 'campaign_readonly_' : 'settings_readonly_'");
   });
 
+  it('skips unchanged public Markdown and bounds cold catalog reads while preserving scoped results', async () => {
+    const slugs = ['unchanged', 'changed', 'legacy', 'new-draft', 'draft-four', 'draft-five', 'draft-six'];
+    const sha = 'a'.repeat(40);
+    const env = {
+      ...createEnv(),
+      GITHUB_TOKEN: 'test-github',
+      GITHUB_OWNER: 'owner',
+      GITHUB_REPO: 'catalog-revision-test',
+      ADMIN_USERS_JSON: JSON.stringify([{ email: 'editor@example.com', role: 'campaign_user', campaignSlugs: slugs }])
+    };
+    const { cookie, ctx } = await signInAdmin(env, 'editor@example.com');
+    const readFiles: string[] = [];
+    let active = 0;
+    let peak = 0;
+    global.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+      if (url.pathname === '/api/campaigns.json') {
+        return jsonResponse({ campaigns: [
+          { ...campaignFixture, slug: 'unchanged', source_blob_sha: sha },
+          { ...campaignFixture, slug: 'changed', source_blob_sha: 'b'.repeat(40) },
+          { ...campaignFixture, slug: 'legacy' },
+          { ...campaignFixture, slug: 'other-user', source_blob_sha: sha }
+        ] });
+      }
+      if (url.pathname.endsWith('/contents/_campaigns')) {
+        return jsonResponse(slugs.map(slug => ({
+          type: 'file', name: slug + '.md', path: '_campaigns/' + slug + '.md', sha
+        })));
+      }
+      const name = url.pathname.split('/').pop() || '';
+      readFiles.push(name);
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise(resolve => setTimeout(resolve, 1));
+      active--;
+      const slug = name.replace(/\.md$/, '');
+      const content = `---\nslug: ${slug}\ntitle: Source ${slug}\npublished: false\n---\n`;
+      return jsonResponse({ encoding: 'base64', content: Buffer.from(content).toString('base64'), sha });
+    });
+    const response = await worker.fetch(new Request('https://pledge.pool.test/admin/dashboard/summary', {
+      headers: { Cookie: cookie }
+    }), env, ctx);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.campaigns.map((c: {slug: string}) => c.slug)).toEqual(slugs);
+    expect(body.campaigns[1].title).toBe('Source changed');
+    expect(readFiles.sort()).toEqual(slugs.slice(1).map(slug => slug + '.md').sort());
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(4);
+  });
+
   it('exposes campaign content blocks to the admin content loader', () => {
     const campaignJsonTemplate = readRepoFile('api', 'campaigns.json');
 
