@@ -10,7 +10,8 @@ layout: null
   "campaigns": [
     {% for campaign in filtered_campaigns %}
     {
-      "slug": {{ campaign.slug | jsonify }},
+      "slug": {{ campaign.slug | jsonify }},{% if campaign.source_blob_sha %}
+      "source_blob_sha": {{ campaign.source_blob_sha | jsonify }},{% endif %}
       "url": {{ campaign.url | jsonify }},
       "title": {{ campaign.title | jsonify }},
       "test_only": {{ campaign.test_only | default: false }},

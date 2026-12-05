@@ -122,6 +122,8 @@ When changing cart or checkout loading, verify with browser network tools that a
 
 ## Admin Read Budget
 
+On a cold dashboard read, the Worker compares each campaign Markdown path and Git blob SHA from the GitHub directory listing with the published campaign catalog. Matching public files need no extra content request. Changed files, private projects, and older catalog entries without a fingerprint still take the source-reading path. The Worker reads up to four files or allowed campaign statistics at a time and preserves campaign order. Settings reuses the user list already loaded for the request.
+
 The admin dashboard keeps normal browsing read-only and bounded. Reports, supporters, analytics attribution, abandoned-checkout health, Blast dry runs, and similar campaign views use existing `campaign-pledges:<slug>` projections or small aggregate state instead of KV namespace scans. Media-library picker loads read GitHub directories and do not create KV state.
 
 Durable dashboard writes are tied to explicit user actions. Saved referral codes, shared Marketing/Blast drafts, campaign-scoped abandoned-checkout suppressions, Blast live sends, content publishes, protected previews, and campaign creation/archive actions are allowed mutations; page loads, field edits, preview generation, QR generation/downloads, reporting loads, remembered tab/subtab UI state, and local drafts do not write KV. When adding an admin feature, document whether it is read-only, local-only, GitHub-backed, or KV-backed before wiring the UI.
