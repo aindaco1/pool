@@ -13,6 +13,8 @@
 
 ### Dashboard and reporting
 
+- The Worker reuses verified published campaign metadata, limits concurrent campaign reads, and reuses the admin user list when loading Settings. Changed or unpublished sources still load from GitHub.
+
 - Daily pledge summaries, report previews, and CSV exports show Stripe fees and the campaign amount after fees. Actual and estimated fees are labeled and each pledge’s fee is counted once across its ledger history.
 - Analytics groups pledge counts and amounts by saved campaign channel (UTM medium), including an untagged group. Marketing links use the shared QR renderer.
 - The dashboard uses the shared block editor for block controls and composition. Pool continues to own campaign media selection, drafts, previews, and publishing. Editor cleanup preserves the active binding when another editor becomes stale.

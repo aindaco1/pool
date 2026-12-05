@@ -1,5 +1,9 @@
 # Roadmap
 
+## Release verification
+
+- [ ] Verify production dashboard summary and settings latency after the Worker read-path change. Both routes must pass the seven-day 750 ms p95 budget before v1.3.0 is published. [Release evidence](release-evidence/v1.3.0.md)
+
 ## Prospective Product Work
 
 ### Tax Coverage and Reporting
