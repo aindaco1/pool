@@ -767,6 +767,51 @@ describe('live-stats runtime integration', () => {
     delete (window as any).__POOL_LIVE_STATS_VISIBILITY_HANDLER;
   });
 
+  it('reveals stretch names at the prior threshold and reverses funded states after cancellation', async () => {
+    const wrap = createProgressWrap({
+      goal: 6000, maxThreshold: 10000,
+      stretchGoals: [{ threshold: 7777 }, { threshold: 8888 }, { threshold: 10000 }]
+    });
+    const markers = [...wrap.querySelectorAll<HTMLElement>('[data-threshold]')];
+    const names = ['Lucky Sevens', "Crazy 8’s", 'The Perfect Jackpot!'];
+    const section = document.createElement('section');
+    section.dataset.stretchSection = '';
+    const list = document.createElement('ul');
+    section.append(list);
+    markers.forEach((marker, index) => {
+      marker.dataset.revealAt = String([6000, 7777, 8888][index]);
+      marker.innerHTML = '<span class="progress-marker__desc">???</span>';
+      const row = document.createElement('li');
+      row.innerHTML = '<strong data-stretch-title></strong><span data-stretch-funded></span>';
+      row.querySelector('strong')!.textContent = names[index];
+      list.append(row);
+    });
+    wrap.append(section);
+    document.body.append(wrap);
+    await import('../../assets/js/live-stats.js');
+    const refresh = async (pledgedAmount: number) => {
+      localStorage.setItem('pool_stats_test-campaign', JSON.stringify({
+        data: { pledgedAmount }, timestamp: Date.now()
+      }));
+      await (window as any).refreshLiveStats();
+    };
+
+    await refresh(600000);
+    expect(markers.map(marker => marker.textContent)).toEqual([names[0], '???', '???']);
+    expect(list.querySelectorAll('li:not([hidden])')).toHaveLength(1);
+    await refresh(1000000);
+    expect(wrap.querySelectorAll('.progress-marker--stretch.progress-marker--achieved')).toHaveLength(3);
+    await refresh(996000);
+    expect(markers.map(marker => marker.textContent)).toEqual(names);
+    expect(list.querySelectorAll('li:not([hidden])')).toHaveLength(3);
+    expect(list.querySelectorAll('[data-stretch-funded]:not([hidden])')).toHaveLength(2);
+    expect(markers[2].classList.contains('progress-marker--achieved')).toBe(false);
+    expect(wrap.querySelector('[data-live-pledged]')?.textContent).toBe('$9,960');
+    await refresh(599999);
+    expect(section.hidden).toBe(true);
+    expect(markers.every(marker => marker.classList.contains('progress-marker--locked'))).toBe(true);
+  });
+
   it('uses fresh localStorage caches on boot without refetching stats or inventory', async () => {
     const wrap = createProgressWrap({ campaignSlug: 'test-campaign', goal: 10000 });
     const card = createTierCard({ campaignSlug: 'test-campaign', tierId: 'tier-1' });

@@ -97,7 +97,9 @@
     {% endif %}
     {% comment %} Stretch goal markers {% endcomment %}
     {% if stretch_goals %}
-      {% assign prev_met = goal_met %}
+      {% assign reveal_at = goal_num %}
+      {% assign stretch_rows = '' %}
+      {% assign any_revealed = false %}
       {% for s in stretch_goals %}
         {% if s.status == 'hidden' %}{% continue %}{% endif %}
         {% assign s_threshold = s.threshold | plus: 0 %}
@@ -106,13 +108,12 @@
         {% if pledged_num >= s_threshold %}
           {% assign s_achieved = true %}
         {% endif %}
-        {% comment %} Determine if unlocked: always show if stretch_hidden is false, otherwise require previous goal met {% endcomment %}
-        {% if stretch_hidden == false %}
+        {% assign s_unlocked = false %}
+        {% if stretch_hidden == false or pledged_num >= reveal_at %}
           {% assign s_unlocked = true %}
-        {% else %}
-          {% assign s_unlocked = prev_met %}
+          {% assign any_revealed = true %}
         {% endif %}
-        <div class="progress-marker progress-marker--stretch u-left-pct-{{ s_pct }}{% if s_achieved %} progress-marker--achieved{% endif %}{% unless s_unlocked %} progress-marker--locked{% endunless %}" data-progress-left="{{ s_pct }}" data-threshold="{{ s_threshold }}">
+        <div class="progress-marker progress-marker--stretch u-left-pct-{{ s_pct }}{% if s_achieved %} progress-marker--achieved{% endif %}{% unless s_unlocked %} progress-marker--locked{% endunless %}" data-progress-left="{{ s_pct }}" data-threshold="{{ s_threshold }}" data-reveal-at="{% if stretch_hidden == false %}0{% else %}{{ reveal_at }}{% endif %}">
           <span class="progress-marker__dot"></span>
           <span class="progress-marker__label">
               <span class="progress-marker__amount">{{ s_threshold | money_short }}</span>
@@ -125,7 +126,16 @@
             </span>
           </span>
         </div>
-        {% assign prev_met = s_achieved %}
+        {% capture stretch_row %}
+          <li{% unless s_unlocked %} hidden{% endunless %}>
+            <details>
+              <summary><strong data-stretch-title>{{ s.title | escape }}</strong> · {{ s_threshold | money }} <span data-stretch-funded{% unless s_achieved %} hidden{% endunless %}>({% include t.html key="progress_markers.reached" lang=current_lang %})</span></summary>
+              {% if s.description and s.description != empty %}<p>{{ s.description | escape | newline_to_br }}</p>{% endif %}
+            </details>
+          </li>
+        {% endcapture %}
+        {% assign stretch_rows = stretch_rows | append: stretch_row %}
+        {% assign reveal_at = s_threshold %}
       {% endfor %}
     {% endif %}
   </div>
@@ -144,4 +154,10 @@
       {% endif %}
     {% endif %}
   </div>
+  {% if stretch_rows and stretch_rows != empty %}
+    <section class="progress-stretch" data-stretch-section{% unless any_revealed %} hidden{% endunless %}>
+      <h3>{% include t.html key="progress_markers.stretch_goals" lang=current_lang %}</h3>
+      <ul>{{ stretch_rows }}</ul>
+    </section>
+  {% endif %}
 </div>

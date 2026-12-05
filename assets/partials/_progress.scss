@@ -223,6 +223,20 @@
   border: 1px solid $border--strong;
 }
 
+.progress-stretch {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: $color--white;
+  color: $color--secondary;
+  border-radius: $radius--md;
+  text-align: left;
+
+  h3, ul, p { margin: 0; }
+  ul { list-style: none; padding: 0; }
+  summary { padding: 0.35rem 0; cursor: pointer; }
+  p { padding-bottom: 0.5rem; }
+}
+
 // Compact progress bar for manage pledge page
 .progress-wrap--compact {
   margin: 12px 0 0 0;

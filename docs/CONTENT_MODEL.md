@@ -156,6 +156,8 @@ Long-content safety/behavior rules:
 
 ### Stretch Goals
 
+On the campaign page, each public stretch goal reveals its name, exact threshold, and expandable description when the preceding public threshold is reached. The first follows the base funding goal. Set `stretch_hidden: false` to show all public goals from the start. Entries with `status: hidden` are omitted. A visible goal is marked reached when the current pledged amount meets its own threshold. Both states update when pledges rise or fall.
+
 ```yaml
 stretch_goals:
   - threshold: 35000
