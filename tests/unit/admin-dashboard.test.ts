@@ -330,7 +330,10 @@ describe('admin dashboard foundation', () => {
     const pagePrefetchScript = readRepoFile('assets', 'js', 'page-prefetch.js');
     const mainScss = readRepoFile('assets', 'main.scss');
     const adminBundleScss = readRepoFile('assets', 'admin.scss');
-    const adminScss = readRepoFile('assets', 'partials', '_admin.scss');
+    const adminScss = readRepoFile('assets', 'partials', '_admin.scss').replace(
+      /@import "admin\/([a-z-]+)";/g,
+      (_, name) => readRepoFile('assets', 'partials', 'admin', `_${name}.scss`)
+    );
     const adminScript = readRepoFile('assets', 'js', 'admin-dashboard.js');
     const adminSettingsReviewScript = readRepoFile('assets', 'js', 'admin-settings-review.js');
     const enI18n = readRepoFile('_data', 'i18n', 'en.yml');

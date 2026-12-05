@@ -105,9 +105,7 @@ body.pool-cart-open {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  @include stack(12px);
   overflow: auto;
 }
 
@@ -247,9 +245,7 @@ body.pool-cart-open {
 }
 
 .pool-first-party-cart__addon-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  @include stack(12px);
 }
 
 .addon-product-grid {
@@ -438,9 +434,7 @@ body.pool-cart-open {
 .pool-first-party-cart__addon-main {
   flex: 1 1 auto;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  @include stack(4px);
 }
 
 .pool-first-party-cart__addon-name {
@@ -470,9 +464,7 @@ body.pool-cart-open {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  @include stack(10px);
 }
 
 .pool-first-party-cart__line-item {
@@ -501,9 +493,7 @@ body.pool-cart-open {
 
 .pool-first-party-cart__checkout-summary {
   margin-top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  @include stack(8px);
 }
 
 .pool-first-party-cart__summary-row {

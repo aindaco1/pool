@@ -14,7 +14,7 @@ Extend the shared Platform tax data and adapters described in [Tax Calculator](T
 
 - [ ] Make missing-input, provider-failure, and fallback explanations consistent across checkout, Manage Pledge, and operator diagnostics. Reuse the existing typed provider errors, estimate metadata, and deadlines that cover response bodies; define any new caching or retry policy separately.
 
-- [ ] Add tax-liability exports grouped by stored jurisdiction, source, rate, campaign/platform ownership, and modification or refund deltas. Existing pledge exports cover Stripe fees, not this jurisdiction-level accounting. Define destination-data minimization and retention; do not recalculate old pledges from current rates.
+- [ ] Add tax-liability exports grouped by stored jurisdiction, source, rate, campaign/platform ownership, and modification or refund deltas. Build from the stored tax evidence on each pledge. Specify destination-data minimization and retention, and reconcile modification and refund totals. The [existing fee exports](DASHBOARD.md#reports) and channel breakdowns answer separate reporting questions.
 
 International VAT/GST expansion, exemption certificates, VAT IDs, reverse charge, tax-inclusive pricing, and invoicing remain conditional on an operator-defined business scope and applicable obligations.
 
@@ -36,7 +36,7 @@ These need a concrete campaign or operator use case before implementation.
 
 - [ ] Add a terminal interface if onboarding needs more guidance than [the existing setup CLI](../scripts/setup-deploy.mjs). Reuse its local/production modes, readiness checks, dry runs, and provider operations. Preserve non-interactive use, mask secrets, and expose planned changes, progress, retries, and fallback commands without creating another test runner.
 
-- [ ] Design shorter-lived supporter management links together with reissue and recovery. Evaluate a one-time exchange that removes the raw supporter token from the URL while preserving order scope. Do not duplicate the admin session or protected-preview flows.
+- [ ] Design shorter-lived supporter management links together with self-service reissue and recovery. Evaluate a one-time exchange that removes the raw supporter token from the URL while preserving order scope. Cover duplicate, cancelled, and retained pledges in acceptance tests. [Operator confirmation recovery](EMAIL.md#recovering-interrupted-checkout-notifications) already exists for eligible orders.
 
 - [ ] Add maintained translations of creator-authored campaign content where a campaign needs them. Add another interface language only with an owner, fluent review, and locale-specific release evidence; the English/Spanish interface already has its own maintenance workflow.
 

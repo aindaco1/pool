@@ -1,0 +1,834 @@
+@mixin admin-action-row($gap: 10px) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $gap;
+}
+
+@mixin admin-label {
+  color: $color--secondary;
+  font-size: $type--eyebrow;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+@mixin admin-control-focus($background: null) {
+  &:focus {
+    @if $background != null {
+      background: $background;
+    }
+
+    border-color: $border--strong;
+    box-shadow: 0 0 0 3px $color--primary-focus-ring;
+    outline: 0;
+  }
+}
+
+@mixin admin-section-divider($margin-top: 28px, $padding-top: 24px) {
+  border-top: 1px solid $border--default;
+  margin-top: $margin-top;
+  padding-top: $padding-top;
+}
+
+@mixin admin-surface($padding: $space-md) {
+  @include surface-card($padding);
+  border-radius: var(--pool-radius-lg, 6px);
+}
+
+$admin-section-gap: clamp(16px, 2vw, 24px);
+
+@mixin admin-table {
+  @include prose-table(0);
+  @include admin-surface(0);
+
+  th {
+    @include admin-label;
+  }
+}
+
+.admin-dashboard {
+  background: $surface--page;
+  min-height: 70vh;
+  padding: 40px 0 56px;
+}
+
+.admin-dashboard__container {
+  @include fit-to-layout-and-center;
+  padding-left: $space-lg;
+  padding-right: $space-lg;
+}
+
+.admin-dashboard__header {
+  @include cluster-between($space-lg, flex-start);
+}
+
+.admin-app__toolbar {
+  @include cluster-between($space-lg, center);
+}
+
+.admin-dashboard__eyebrow {
+  @include admin-label;
+  margin: 0 0 8px;
+}
+
+.admin-dashboard__intro,
+.admin-app__muted,
+.admin-dashboard__status {
+  color: $color--secondary;
+}
+
+.admin-auth {
+  @include admin-section-divider($space-2xl, 28px);
+}
+
+.admin-app {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.admin-auth--plain {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.admin-auth__form {
+  max-width: 620px;
+}
+
+.admin-auth__title {
+  margin: 0 0 16px;
+}
+
+.admin-auth__row {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 8px;
+}
+
+.admin-auth__challenge {
+  margin-top: 16px;
+}
+
+.admin-auth__turnstile {
+  min-height: 65px;
+}
+
+// The shared helper switches below its 300px flexible-widget minimum.
+// The Admin container contributes 40px of horizontal padding at this width.
+@media (max-width: 339px) {
+  .admin-auth__turnstile {
+    min-height: 140px;
+  }
+}
+
+body.campaign-preview-render {
+  margin: 0;
+}
+
+.campaign-preview-readonly {
+  .poolcart-add-item,
+  .custom-amount__input,
+  .support-item__input,
+  .campaign-header__cta,
+  a[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: 0.72;
+    pointer-events: none;
+  }
+}
+
+.admin-dashboard__status {
+  min-height: 1.5em;
+}
+
+.admin-dashboard__status:empty {
+  display: none;
+}
+
+.admin-dashboard__status[data-admin-prominent-status="true"] {
+  @include admin-surface(12px 14px);
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: 10px;
+  line-height: 1.35;
+  margin-top: 12px;
+  max-width: 100%;
+  width: 100%;
+}
+
+.admin-dashboard__status-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-dashboard__status-action {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 724px) {
+  .admin-dashboard__status[data-admin-prominent-status="true"] {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-dashboard__status-action {
+    width: 100%;
+  }
+}
+
+.admin-section-stack {
+  display: grid;
+  gap: $admin-section-gap;
+  margin-top: $admin-section-gap;
+  min-width: 0;
+}
+
+.admin-section-panel {
+  @include admin-surface(14px);
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  overflow: visible;
+}
+
+.admin-section-panel > h2,
+.admin-section-panel > h3,
+.admin-section-panel .campaign-embed-builder__intro h1,
+.admin-section-panel .campaign-embed-builder__intro h2,
+.admin-section-panel .campaign-embed-builder__intro h3 {
+  @include type-card-title;
+  margin: 0;
+}
+
+.admin-section-panel > p,
+.admin-section-panel .campaign-embed-builder__intro p {
+  color: $color--secondary;
+  margin: 0;
+}
+
+.admin-stat-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.admin-stat-card,
+.admin-analytics__card,
+.admin-reports__card {
+  border: 1px solid $border--default;
+  border-radius: var(--pool-radius-lg, 6px);
+  min-width: 0;
+  overflow: visible;
+  padding: 12px;
+}
+
+.admin-stat-card__value {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.admin-stat-card__label {
+  align-items: center;
+  color: $color--secondary;
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 4px;
+  position: relative;
+}
+
+.admin-card-heading {
+  @include admin-label;
+  align-items: center;
+  display: inline-flex;
+  font-family: $font-family--body;
+  gap: 6px;
+  line-height: 1.2;
+  margin: 0;
+  position: relative;
+}
+
+.admin-app__toolbar-actions {
+  @include admin-action-row($space-sm);
+  justify-content: flex-end;
+}
+
+.btn.is-dirty {
+  box-shadow: 0 0 0 3px $color--primary-focus-ring;
+}
+
+.admin-app__toolbar h1 {
+  margin: 0;
+}
+
+.admin-app__session-summary {
+  margin: 6px 0 0;
+}
+
+.admin-tabs {
+  margin-top: $space-xl;
+  min-width: 0;
+}
+
+.admin-tabs__list {
+  border-bottom: 1px solid $border--default;
+  display: flex;
+  gap: $space-sm;
+  justify-content: space-between;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.admin-tabs__tab {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: $color--secondary;
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-weight: 700;
+  padding: 6px 6px 5px;
+  text-align: center;
+  white-space: nowrap;
+
+  &[aria-selected="true"] {
+    border-bottom-color: $color--primary;
+    color: $color--primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba($color--primary, 0.28);
+    outline-offset: -2px;
+  }
+}
+
+.admin-tabs__panel {
+  min-width: 0;
+  padding-top: $space-xl;
+}
+
+.admin-mobile-tab-select {
+  display: none;
+  gap: 6px;
+  margin-top: $space-md;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.admin-mobile-tab-select__label {
+  @include admin-label;
+}
+
+.admin-settings__header,
+.admin-addons__header,
+.admin-campaigns__header {
+  @include cluster-between($space-lg, flex-start);
+  align-items: center;
+
+  .admin-app__muted {
+    margin: 0;
+  }
+}
+
+html:has(#admin-panel-campaigns:not([hidden])) { scroll-padding-top: 180px; }
+.admin-campaigns :is(input, textarea, button, select, [contenteditable="true"], .admin-content-insert) { scroll-margin-top: 180px; }
+
+// Keep the same compact status and phase treatment as Store's publishing bar.
+.admin-campaign-publishing {
+  background: $surface--page;
+  border-bottom: 1px solid $border--default;
+  container: campaign-publishing / inline-size;
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 10px 0;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.admin-campaign-progress {
+  display: grid;
+  font-size: 0.8rem;
+  gap: 8px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  line-height: 1.4;
+}
+.admin-campaign-progress__summary {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.admin-campaign-progress__elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin-campaign-progress__bar { accent-color: $color--primary; width: 40px; height: 4px; }
+.admin-campaign-progress__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  li { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  [data-state="current"] { color: $color--primary; font-weight: 700; }
+}
+.admin-campaign-progress__link { font: inherit; justify-self: end; }
+@container campaign-publishing (min-width: 48rem) {
+  .admin-campaign-progress { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .admin-campaign-progress__summary { grid-column: auto; }
+}
+@container campaign-publishing (max-width: 36rem) {
+  .admin-campaign-progress > * { grid-column: 1 / -1; }
+  .admin-campaign-progress__link { justify-self: start; }
+}
+
+.admin-settings__actions {
+  @include admin-action-row($space-sm);
+  align-items: center;
+  justify-content: flex-end;
+
+  &.is-placeholder {
+    pointer-events: none;
+    visibility: hidden;
+  }
+}
+
+.admin-campaigns__header > :first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.admin-campaigns__header > .admin-settings__actions {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+}
+
+.admin-action-dialog {
+  background: $surface--base;
+  border: 1px solid $border--default;
+  border-radius: var(--pool-radius-lg, 6px);
+  box-shadow: 0 18px 40px rgba($color--black, 0.16);
+  color: $color--primary;
+  max-width: min(92vw, 560px);
+  overflow: visible;
+  padding: 0;
+  width: 100%;
+}
+
+.admin-action-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.42);
+}
+
+.admin-action-dialog__form {
+  display: grid;
+  gap: $space-md;
+  padding: $space-lg;
+}
+
+.admin-action-dialog__form h2,
+.admin-action-dialog__form p {
+  margin: 0;
+}
+
+.admin-action-dialog__field {
+  display: grid;
+  gap: $space-xs;
+}
+
+.admin-action-dialog__field > .admin-settings__product-label {
+  @include admin-label;
+}
+
+.admin-action-dialog__field .admin-settings__help-button {
+  text-transform: none;
+}
+
+.admin-action-dialog__actions {
+  @include admin-action-row($space-sm);
+  justify-content: flex-end;
+}
+
+.admin-campaign-archive-action {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-sm;
+  justify-content: space-between;
+}
+
+.admin-campaign-archive-action__copy {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.admin-campaign-archive-dialog__warning {
+  background: $color--danger-softer;
+  border: 1px solid rgba($color--danger, 0.32);
+  border-radius: var(--pool-radius-md, 6px);
+  color: $color--danger-text;
+  line-height: 1.45;
+  padding: $space-sm;
+}
+
+.admin-settings__results {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 16px;
+  min-width: 0;
+  width: 100%;
+}
+
+.admin-settings > .admin-settings__results {
+  grid-template-columns: 1fr;
+}
+
+.admin-settings__results > * {
+  min-width: 0;
+}
+
+.admin-settings > .admin-dashboard__status:empty,
+.admin-addons > .admin-dashboard__status:empty {
+  display: none;
+}
+
+.admin-addons__results {
+  grid-template-columns: 1fr;
+  width: 100%;
+}
+
+.admin-addons__results > *,
+.admin-settings__results > [data-settings-section-panel] {
+  max-width: 100%;
+  width: 100%;
+}
+
+.admin-campaign-tabs {
+  border-bottom: 1px solid $border--default;
+  display: flex;
+  gap: 4px;
+  margin-top: $space-md;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.admin-campaign-sidebar {
+  display: grid;
+  gap: 2px;
+  margin-top: $space-md;
+  min-width: 0;
+}
+
+.admin-campaign-sidebar .admin-campaign-tabs {
+  margin-top: 0;
+}
+
+.admin-campaign-create-button {
+  @include admin-control-focus($surface--subtle);
+  align-items: center;
+  background: $surface--base;
+  border: 1px solid $border--strong;
+  border-radius: $radius--md;
+  color: $color--primary;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: $btn--font-size;
+  font-weight: 600;
+  gap: $space-xs;
+  letter-spacing: $btn--letter-spacing;
+  min-height: 44px;
+  justify-content: center;
+  line-height: 1.1;
+  padding: $space-sm $space-xl;
+  text-align: center;
+  text-transform: uppercase;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.2s, box-shadow 0.2s;
+  width: 100%;
+
+  &:hover {
+    background: $surface--subtle;
+    color: $color--primary;
+    border-color: $color--primary;
+    transform: translateY(-1px);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.admin-campaign-create-button__icon {
+  display: none;
+  line-height: 1;
+}
+
+.admin-campaign-create-button__label {
+  display: inline;
+}
+
+.admin-campaign-tabs__tab {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: $color--secondary;
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-weight: 700;
+  padding: 10px 12px 8px;
+
+  &[aria-selected="true"] {
+    border-bottom-color: $color--primary;
+    color: $color--primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba($color--primary, 0.28);
+    outline-offset: -2px;
+  }
+}
+
+.admin-campaign-settings__results {
+  grid-template-columns: 1fr;
+  min-width: 0;
+}
+
+.admin-campaign-settings__results > section,
+.admin-campaign-section-panels {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  .admin-settings {
+    align-items: start;
+    column-gap: $space-md;
+    display: grid;
+    grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
+  }
+
+  .admin-settings > .admin-settings__header,
+  .admin-settings > .admin-dashboard__status {
+    grid-column: 1 / -1;
+  }
+
+  .admin-settings-section-tabs {
+    align-self: start;
+    border-bottom: 0;
+    border-right: 1px solid $border--default;
+    flex-direction: column;
+    gap: 2px;
+    grid-column: 1;
+    max-height: calc(100vh - 220px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-right: 6px;
+    position: sticky;
+    top: $space-md;
+  }
+
+  .admin-settings-section-tabs .admin-campaign-tabs__tab {
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+    font-size: $type--meta;
+    padding: 8px 8px 7px;
+    text-align: left;
+    white-space: normal;
+
+    &[aria-selected="true"] {
+      background: $surface--subtle;
+      border-left-color: $color--primary;
+    }
+  }
+
+  .admin-settings > .admin-settings__results {
+    grid-column: 2;
+  }
+
+  .admin-campaigns {
+    align-items: start;
+    column-gap: $space-md;
+    display: grid;
+    grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
+  }
+
+  .admin-campaigns > .admin-campaigns__header {
+    grid-column: 1 / -1;
+  }
+
+  .admin-campaigns > .admin-campaigns__status {
+    grid-column: 1 / -1;
+  }
+
+  .admin-campaign-sidebar {
+    align-self: start;
+    border-right: 1px solid $border--default;
+    grid-column: 1;
+    padding-right: 6px;
+    position: sticky;
+    top: $space-md;
+  }
+
+  .admin-campaign-tabs {
+    border-bottom: 0;
+    flex-direction: column;
+    gap: 2px;
+    max-height: calc(100vh - 260px);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .admin-campaign-create-button {
+    background: transparent;
+    border: 0;
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+    border-radius: 0;
+    color: $color--secondary;
+    font-size: $type--body-lg;
+    font-weight: 700;
+    gap: 0;
+    letter-spacing: 0;
+    line-height: 1;
+    min-height: 2.25rem;
+    padding: 8px 8px 7px;
+    text-align: left;
+    text-transform: none;
+    transform: none;
+
+    &:hover {
+      background: $surface--subtle;
+      border-left-color: transparent;
+      color: $color--primary;
+      transform: none;
+    }
+  }
+
+  .admin-campaign-create-button__icon {
+    display: inline;
+  }
+
+  .admin-campaign-create-button__label {
+    display: none;
+  }
+
+  .admin-campaign-tabs__tab {
+    border-bottom: 0;
+    border-left: 3px solid transparent;
+    font-size: $type--meta;
+    padding: 8px 8px 7px;
+    text-align: left;
+    white-space: normal;
+
+    &[aria-selected="true"] {
+      background: $surface--subtle;
+      border-left-color: $color--primary;
+    }
+  }
+
+  .admin-campaign-settings__results {
+    grid-column: 2;
+  }
+
+  .admin-campaigns > .admin-content__form,
+  .admin-campaigns > #admin-content-status,
+  .admin-campaigns > .admin-content__validation,
+  .admin-campaigns > .admin-content__preview-grid {
+    grid-column: 2;
+  }
+}
+
+.admin-campaign-section-tabs {
+  border-bottom: 1px solid $border--default;
+  display: flex;
+  gap: $space-sm;
+  justify-content: space-between;
+  margin-top: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-gutter: stable;
+  width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-campaign-section-tabs__tab {
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: $color--secondary;
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: $type--meta;
+  font-weight: 700;
+  padding: 6px 6px 5px;
+  text-align: center;
+  white-space: nowrap;
+
+  &[aria-selected="true"] {
+    border-bottom-color: $color--primary;
+    color: $color--primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba($color--primary, 0.28);
+    outline-offset: -2px;
+  }
+}
+
+@media (min-width: 900px) {
+  .admin-campaign-settings__results .admin-campaign-section-tabs {
+    gap: clamp(3px, 0.45vw, 6px);
+    justify-content: space-between;
+    overflow-x: visible;
+    scrollbar-gutter: auto;
+  }
+
+  .admin-campaign-settings__results .admin-campaign-section-tabs__tab {
+    flex: 1 1 0;
+    font-size: clamp(0.68rem, 0.8vw, 0.78rem);
+    line-height: 1.1;
+    min-width: 0;
+    padding: 6px 2px 5px;
+
+    &::after {
+      content: attr(data-compact-label);
+    }
+  }
+
+  .admin-campaign-settings__results .admin-campaign-section-tabs__label {
+    display: none;
+  }
+}
+
+.admin-campaign-section-panel {
+  min-width: 0;
+  padding-top: $space-sm;
+}
+
+.admin-campaign-section-panel__intro {
+  align-items: center;
+  color: $color--secondary;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+
+  p {
+    font-size: $type--meta;
+    margin: 0;
+  }
+}

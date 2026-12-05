@@ -2,17 +2,28 @@
 
 ## Unreleased
 
-- Adopt Platform 0.51.1: provider deadlines cover response bodies for GitHub, tax, and USPS requests, and stale editor cleanup preserves the active binding.
-- Use the shared block editor for block controls and composition while retaining Pool's media, draft recovery, preview, and publishing behavior.
-- Stop automatic outbox retries 23 hours after the first possible provider send, including jobs checkpointed by older workers. Preserve uncertain outcomes for reconciliation.
-- Verify off-device backup copies against the selected archive digest. Validate complete retention plans and preview-restore cleanup targets before deletion.
-- Preserve decoded source-image evidence, including animated WebP timing and orientation, during optimization. Media-only Pages refreshes skip diary broadcasts.
-- Use the campaign synopsis for social descriptions when the first rendered text block has fewer than 40 characters.
-- Mount Worker dependencies into Podman browser tests, tie browser images to the locked Playwright version, and serve a fixed Jekyll build in CI.
+## 1.3.0 — 2026-12-05
 
-- Include Stripe fees and the campaign amount after fees in daily pledge email
-  summaries, matching previews, and per-pledge CSV columns. Reuse Analytics,
-  label actual/estimated figures, and count fees once across ledger history.
+### Campaigns and supporters
+
+- Campaign pages reveal each stretch goal when live funding reaches the preceding public threshold. The compact layout shows its amount, reached status, and full description. Descriptions use the campaign body size and preserve paragraph breaks on desktop, tablet, and mobile.
+- Checkout records recoverable notification intents. The scheduler can finish an interrupted pledge confirmation or milestone broadcast, deduplicates recipients, and respects cancellations and suppression. Outbox retries stop 23 hours after the first possible provider send and retain uncertain outcomes for reconciliation.
+- Checkout rechecks the saved Stripe payment-method attachment after an idempotency conflict. A verified attachment allows checkout to proceed without a second attachment.
+- Campaign social previews use the synopsis when the opening text block has fewer than 40 characters. Composed page titles escape special characters once. Crawl checks verify the canonical sitemap in robots.txt and validate language links against the published sitemap.
+
+### Dashboard and reporting
+
+- Daily pledge summaries, report previews, and CSV exports show Stripe fees and the campaign amount after fees. Actual and estimated fees are labeled and each pledge’s fee is counted once across its ledger history.
+- Analytics groups pledge counts and amounts by saved campaign channel (UTM medium), including an untagged group. Marketing links use the shared QR renderer.
+- The dashboard uses the shared block editor for block controls and composition. Pool continues to own campaign media selection, drafts, previews, and publishing. Editor cleanup preserves the active binding when another editor becomes stale.
+
+### Operations and maintenance
+
+- Scheduled encrypted production backups run every four hours. Verification checks off-device copies against the selected archive digest and uses bounded memory. Restore cleanup and retention pruning validate the full plan before removing targets.
+- Image optimization verifies decoded source evidence, including animated WebP timing and orientation. Media-only site refreshes skip the diary broadcast check.
+- Shared provider deadlines cover response bodies for GitHub, tax, and USPS requests. Email buttons use readable foreground colors. The release pins Dust Wave Platform 0.66.0 at `fc13627`.
+- Public and dashboard styles share one Sass foundation. Dashboard styles are organized by feature. Community vote bars reuse the site’s percentage widths, and live announcements share the visually hidden style.
+- Browser CI serves a fixed Jekyll build, includes the locked Worker dependencies, and uses the Playwright image and coverage runner matched to the project’s locked versions.
 
 ## 1.2.26 — 2026-10-28
 

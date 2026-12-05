@@ -456,7 +456,7 @@ Add-ons editor and its uploads remain restricted to super admins.
 
 ### Stretch Goals
 
-Stretch goals define funding milestones with thresholds, titles, descriptions, and display status.
+Enter stretch goals in funding order. The campaign page reveals the first public goal at the base goal and each following goal at the preceding public threshold. Reaching a goal’s own threshold adds its reached label. Each nonempty description line displays as a paragraph. See the [stretch-goal authoring fields](CONTENT_MODEL.md#stretch-goals) for visibility options.
 
 ### Ongoing Items
 

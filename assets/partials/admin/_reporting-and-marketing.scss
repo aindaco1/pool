@@ -1,0 +1,380 @@
+.admin-marketing__url-row {
+  --admin-marketing-qr-size: 120px;
+
+  align-items: start;
+  display: grid;
+  gap: 12px 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+}
+
+.admin-marketing__url-row .admin-marketing__field {
+  min-width: 0;
+}
+
+.admin-marketing__url-row #admin-marketing-url {
+  height: var(--admin-marketing-qr-size);
+  min-height: var(--admin-marketing-qr-size);
+  resize: none;
+}
+
+.admin-marketing__qr {
+  display: grid;
+  gap: 6px;
+  margin-top: 0;
+  min-width: 0;
+}
+
+.admin-marketing__suppression {
+  display: grid;
+  gap: 8px;
+}
+
+.admin-marketing__suppression-actions {
+  @include admin-action-row(6px);
+  justify-content: flex-start;
+}
+
+.admin-marketing__suppression-status:empty,
+.admin-marketing__outcomes-status:empty {
+  display: none;
+}
+
+.admin-marketing__qr-grid {
+  align-items: center;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: var(--admin-marketing-qr-size) minmax(9.5rem, 1fr);
+}
+
+.admin-marketing__qr-preview {
+  align-items: center;
+  aspect-ratio: 1;
+  background: $surface--base;
+  border: 1px solid $border--default;
+  border-radius: var(--pool-radius-lg, 6px);
+  display: grid;
+  height: var(--admin-marketing-qr-size);
+  justify-items: center;
+  min-width: 0;
+  padding: 8px;
+  width: min(100%, var(--admin-marketing-qr-size));
+}
+
+.admin-marketing__qr-preview svg,
+.admin-marketing__qr-preview canvas {
+  display: block;
+  height: auto;
+  max-height: 100%;
+  max-width: 100%;
+  width: 100%;
+}
+
+.admin-marketing__qr-actions {
+  align-self: center;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-marketing__qr-actions .admin-dashboard__status {
+  min-height: 0;
+}
+
+.admin-marketing__qr-actions .admin-dashboard__status:empty {
+  display: none;
+}
+
+.admin-marketing__qr-actions .btn {
+  justify-content: center;
+  width: 100%;
+}
+
+.admin-blast {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-blast__grid {
+  display: grid;
+  gap: 10px 12px;
+  grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr);
+}
+
+.admin-blast__field {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-blast__field--full,
+.admin-blast__field--wide,
+.admin-blast__draft-actions,
+.admin-blast__draft-status,
+.admin-blast__history {
+  grid-column: 1 / -1;
+}
+
+.admin-blast__actions,
+.admin-blast__draft-actions {
+  @include admin-action-row;
+}
+
+.admin-blast__history {
+  background: $surface--base;
+  border: 1px solid $border--default;
+  border-radius: var(--pool-radius-lg, 6px);
+  color: $color--secondary;
+  display: grid;
+  gap: 6px;
+  margin-top: 2px;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  padding: 12px;
+}
+
+.admin-blast__history h3 {
+  @include type-card-title;
+  margin: 0;
+}
+
+.admin-blast__history-card {
+  border-top: 1px solid $border--default;
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+}
+
+.admin-blast__history-content,
+.admin-blast__history-body {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-blast__history figure {
+  margin: 0;
+}
+
+.admin-blast__history img {
+  border-radius: var(--pool-radius-lg, 6px);
+  display: block;
+  height: auto;
+  max-width: min(100%, 520px);
+}
+
+.admin-blast__history-video {
+  border: 1px solid $border--default;
+  border-radius: var(--pool-radius-lg, 6px);
+  padding: 10px;
+}
+
+.admin-blast__history-body > *,
+.admin-blast__history-content > * {
+  margin-bottom: 0;
+  margin-top: 0;
+}
+
+.admin-marketing__snippet {
+  @include admin-surface(14px);
+  display: grid;
+  gap: 10px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.admin-marketing__referrals {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.campaign-embed-builder.admin-section-panel {
+  margin-bottom: 0;
+}
+
+.admin-marketing__referrals-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-marketing__outcomes-table-wrap {
+  overflow-x: auto;
+}
+
+.admin-marketing__referral-link {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.admin-marketing__referral-actions {
+  @include admin-action-row(6px);
+  flex-wrap: nowrap;
+}
+
+.admin-marketing__referral-qr-actions {
+  @include admin-action-row(6px);
+  flex-wrap: nowrap;
+}
+
+.admin-reports__checkbox {
+  align-items: center;
+  color: $color--secondary;
+  display: inline-flex;
+  font-size: 0.9rem;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.admin-reports__preview {
+  margin-top: 12px;
+}
+
+.admin-reports__summary {
+  margin: 0 0 8px;
+}
+
+.admin-reports__cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-analytics__summary {
+  margin-top: 12px;
+}
+
+.admin-analytics__metrics,
+.admin-analytics__breakdowns {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-analytics__metrics {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.admin-analytics__breakdowns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-reports__card-value,
+.admin-analytics__card-value {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.admin-reports__card-label,
+.admin-analytics__card-label {
+  align-items: center;
+  color: $color--secondary;
+  display: inline-flex;
+  gap: 6px;
+  margin-top: 4px;
+  position: relative;
+}
+
+.admin-analytics__card-label {
+  font-size: $type--ui;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.admin-analytics__breakdown-list {
+  color: $color--secondary;
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+}
+
+.admin-analytics__table-section {
+  margin-top: 12px;
+}
+
+.admin-analytics__table-wrap {
+  overflow-x: auto;
+}
+
+.admin-analytics__table-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.admin-analytics__row-count {
+  margin: 0 0 8px;
+}
+
+.admin-reports__table-wrap {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+.admin-reports__table,
+.admin-inventory__results,
+.admin-analytics__results,
+.admin-supporters__results {
+  margin-top: 12px;
+}
+
+.admin-inventory__results,
+.admin-supporters__results {
+  overflow-x: auto;
+}
+
+.admin-reports__table,
+.admin-inventory__table,
+.admin-analytics__table,
+.admin-marketing__referrals-table,
+.admin-marketing__outcomes-table,
+.admin-supporters__table {
+  @include admin-table;
+}
+
+.admin-analytics__sort,
+.admin-reports__sort,
+.admin-supporters__sort {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 6px;
+  padding: 0;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.admin-analytics__sort:focus-visible,
+.admin-reports__sort:focus-visible,
+.admin-supporters__sort:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.admin-analytics__sort-indicator,
+.admin-reports__sort-indicator,
+.admin-supporters__sort-indicator {
+  display: inline-block;
+  min-width: 1ch;
+  opacity: 0.45;
+}
+
+.admin-analytics__sort-indicator.is-active,
+.admin-reports__sort-indicator.is-active,
+.admin-supporters__sort-indicator.is-active {
+  opacity: 1;
+}
+
+.admin-inventory__actions {
+  @include admin-action-row(8px);
+}
+
+.admin-inventory__input {
+  max-width: 7rem;
+}
+
+#admin-supporters-next {
+  margin-top: 12px;
+}

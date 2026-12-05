@@ -11,7 +11,7 @@
   var cookieName = 'supporter_' + campaignSlug;
   var tokenStorageKey = 'supporter_token_' + campaignSlug;
   var userToken = null;
-  var RESULT_BAR_WIDTH_CLASS_PREFIX = 'result-bar__fill--w-';
+  var RESULT_BAR_WIDTH_CLASS_PREFIX = 'u-width-pct-';
   var runtimeMessages = {};
   var logger = window.PoolLogger?.createLogger('community') || {
     debug: function() {},

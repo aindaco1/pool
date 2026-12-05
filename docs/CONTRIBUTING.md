@@ -120,11 +120,18 @@ immediately before deletion so another collaborator’s newer commit is retained
 
 ## Development Patterns
 
-Theme and email/checkout branding use the `design.*` / `platform.*` surface in
-[Customization](CUSTOMIZATION.md). Jekyll compiles `assets/main.scss` and the
-Pool partials under `assets/partials/` plus the pinned Platform design styles; add styles to the existing
-component or page partial. Font stylesheets load from the document head.
-Generated asset minification belongs to [Performance](PERFORMANCE.md).
+### Stylesheet ownership
+
+| Change | Owning source |
+| --- | --- |
+| Fork colors, fonts, radii, and other theme settings | `_config.yml` and the Liquid bridge in `_includes/theme-vars.css`. See [Customization](CUSTOMIZATION.md). |
+| Pool-wide Sass tokens and layout configuration | `assets/partials/_variables.scss` and `_foundation.scss`. Both entry points import the foundation, which emits no CSS on its own. |
+| Public components and page layouts | `assets/main.scss` orders the Platform base, forms, layout, utilities, and Pool component partials. Keep campaign progress in `_progress.scss`, checkout in `_cart-ui.scss`, and embeds in `_embed.scss`. |
+| Private dashboard and protected preview | `assets/admin.scss` adds the private bundle. `assets/partials/_admin.scss` orders the shared editor and local partials in `assets/partials/admin/`. Dashboard-wide responsive overrides load last. |
+
+Use Platform’s existing stack, cluster, surface, typography, and breakpoint mixins when their declarations match. Funding progress, video buffering, and vote results all use the existing `u-width-pct-0` through `u-width-pct-100` classes. Preserve import order when moving rules because later rules can override selectors with equal specificity.
+
+For a file move, compare the generated stylesheets before and after minification. For a selector change, check the rendered component at phone, tablet, and desktop widths, including its active and hidden states. The [performance guide](PERFORMANCE.md) owns generated asset budgets and minification.
 
 ### Liquid Includes and Collections
 

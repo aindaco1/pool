@@ -1,0 +1,6 @@
+// Pool tokens and layout settings consumed by both Sass bundles.
+@import "variables";
+$dustwave-fit-layout-gutter-mode: padding;
+$dustwave-fit-layout-wide-inline-gutter: clamp(32px, 8vw, 128px);
+$dustwave-fit-layout-xsm-inline-gutter: $space-md;
+@import "mixins";
