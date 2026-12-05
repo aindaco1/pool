@@ -26,7 +26,7 @@
     /
   {%- endif -%}
 {%- endcapture -%}
-{%- capture title_prefix -%}{% if raw_title %}{{ raw_title | escape }} · {% endif %}{%- endcapture -%}
+{%- capture title_prefix -%}{% if raw_title %}{{ raw_title }} · {% endif %}{%- endcapture -%}
 {%- assign seo_title = title_prefix | append: platform_title | escape -%}
 {%- capture raw_description -%}{{ include.description | default: page.description | default: page.short_blurb | default: page.excerpt | default: site.description }}{%- endcapture -%}
 {%- assign seo_description = raw_description | strip_html | strip_newlines | replace: '  ', ' ' | strip | truncate: 160 -%}
