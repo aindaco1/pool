@@ -6,6 +6,7 @@ import { loadPoolDataInventory } from './lib/pool-data-inventory.mjs';
 export const REQUIRED_POOL_STORAGE_PREFIXES = {
   PLEDGES: [
     'pledge:', 'email:', 'campaign-pledges:', 'campaign-charged:', 'stats:', 'tier-inventory:',
+    'pool:pledge-notice:v1:', 'pool:milestone-dispatch:v1:', 'pool:notice-cursor:v1:',
     'diary-sent:', 'milestones:', 'stripe-event:', 'admin-users:v1', 'admin-login:', 'admin-login-history:', 'admin-session:',
     'admin-audit:', 'admin-marketing-referrals:', 'admin-marketing-draft:', 'campaign-preview-reviewers:',
     'add-on-inventory-overrides', 'add-on-inventory-sold:v1', 'launch-reminder:',

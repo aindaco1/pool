@@ -477,3 +477,11 @@ If localized copy is missing:
 - [SECURITY.md](./SECURITY.md)
 - [TESTING.md](./TESTING.md)
 - [worker/README.md](../worker/README.md)
+
+### Recovering interrupted checkout notifications
+
+With the production outbox enabled, checkout records a notification intent before saving a new pledge. Funding increases on an existing pledge also record an intent. The minute scheduler waits briefly for committed pledge state to become visible, then reconciles confirmations by order ID. Duplicate checkout callbacks can safely return success even after the original request stopped. A failed or rolled-back checkout without a matching pledge produces no email.
+
+When there are eligible intents, the scheduler reads canonical pledges in batches, because the campaign index and totals may still be incomplete after an interrupted checkout. It freezes the eligible audience and funding amounts per reached milestone, queues up to ten recipients per dispatch per pass, and rechecks cancellations. Each recipient has one outbox identity per campaign and milestone. Existing campaign unsubscribe and global suppression checks run at delivery. The sent marker is written after the entire audience has been accounted for. Higher milestones supersede pending lower percentage messages. A manual milestone check with the outbox enabled schedules the same dispatch work.
+
+For historical recovery, reconcile each proposed order with its current pledge, its deterministic confirmation outbox job and delivery evidence, and Resend recipient history before scheduling a targeted intent. An operator can stage a confirmation-recovery intent for a verified missing confirmation or a goal-recovery intent for a specific supporter omitted from a marked goal broadcast. Both require a current active, uncharged pledge. Goal recovery also requires a live, funded campaign. Recovery uses the outbox and delivery records as its receipt without rewriting historical pledge data. Older pledges without email flags are not automatically backfilled. Saved work uses the existing localized supporter and milestone templates. Check Resend or delivery evidence for final outcomes.

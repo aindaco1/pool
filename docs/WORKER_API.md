@@ -401,6 +401,10 @@ Send milestone notification to all campaign supporters. Requires `x-admin-key` h
 }
 ```
 
+### POST /admin/milestone-check/:slug
+
+Requires broadcast authorization. Use `?dryRun=true` to inspect thresholds and existing markers. With the production outbox enabled, a live check schedules resumable recipient work from canonical pledges. A successful scheduling response is separate from provider delivery. See the [email operations guide](EMAIL.md#recovering-interrupted-checkout-notifications).
+
 ### POST /admin/report/campaign-runner
 Preview or manually send a campaign-runner report for one campaign. Requires `x-admin-key` header.
 
