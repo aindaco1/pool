@@ -46,7 +46,7 @@ async function eligibleForFundingNotice(env, campaign, occurredAt, now) {
   if (state === 'live') return true;
   if (state !== 'post' || !occurredAt || !campaign.goal_deadline) return false;
   const deadline = campaignDeadlineDate(campaign.goal_deadline, env).getTime();
-  return Date.parse(occurredAt) <= deadline && now - deadline <= UNCOMMITTED_GRACE_MS &&
+  return Date.parse(occurredAt) <= deadline && now >= deadline && now - deadline <= UNCOMMITTED_GRACE_MS &&
     !(await env.PLEDGES.get('campaign-charged:' + campaign.slug));
 }
 
@@ -137,19 +137,23 @@ export async function processPledgeNotifications(env, { getCampaign, confirm, se
           }
         }
         for (const { key, notice, pledge } of notices) {
-          if (pledge.pledgeStatus === 'active' && !pledge.charged) {
-            if (['created', 'confirmation-recovery'].includes(notice.kind) && !pledge.emailSent && !pledge.emailQueued) {
-              await confirm(env, campaign, pledge);
-            }
-            // Only an operator-reconciled recipient can repair a legacy, already marked broadcast.
-            if (notice.kind === 'goal-recovery' && live && (await getSentMilestones(env, slug)).includes('goal')) {
-              const amounts = fundingAmounts(campaign, pledges);
-              if (amounts.goalAmount > 0 && amounts.pledgedAmount >= amounts.goalAmount) {
-                await sendMilestone(env, campaign, { id: 'goal', milestone: 'goal', ...amounts }, pledge);
+          try {
+            if (pledge.pledgeStatus === 'active' && !pledge.charged) {
+              if (['created', 'confirmation-recovery'].includes(notice.kind) && !pledge.emailSent && !pledge.emailQueued) {
+                await confirm(env, campaign, pledge);
+              }
+              // Only an operator-reconciled recipient can repair a legacy, already marked broadcast.
+              if (notice.kind === 'goal-recovery' && live && (await getSentMilestones(env, slug)).includes('goal')) {
+                const amounts = fundingAmounts(campaign, pledges);
+                if (amounts.goalAmount > 0 && amounts.pledgedAmount >= amounts.goalAmount) {
+                  await sendMilestone(env, campaign, { id: 'goal', milestone: 'goal', ...amounts }, pledge);
+                }
               }
             }
+            await env.PLEDGES.delete(key);
+          } catch (error) {
+            errors.push(error);
           }
-          await env.PLEDGES.delete(key);
         }
       } catch (error) {
         errors.push(error);
@@ -174,11 +178,11 @@ export async function processPledgeNotifications(env, { getCampaign, confirm, se
     const retries = [];
     const end = Math.min(RECIPIENT_BATCH, job.audience.length);
     for (const ids of job.audience.slice(0, end)) {
-      const candidates = await readPoolPledgeBatch(env.PLEDGES, ids);
-      const pledge = candidates.find(p => p?.campaignSlug === job.campaignSlug && p.email && p.pledgeStatus !== 'cancelled');
-      if (!pledge) continue;
       try {
-        await sendMilestone(env, campaign, job, pledge);
+        const candidates = await readPoolPledgeBatch(env.PLEDGES, ids);
+        const pledge = candidates.find(p => p?.campaignSlug === job.campaignSlug && p.email && p.pledgeStatus !== 'cancelled');
+        if (pledge) await sendMilestone(env, campaign, job, pledge);
+        else if (candidates.some(p => !p)) throw new Error('Milestone recipient pledge is not visible');
       } catch (error) {
         retries.push(ids);
         errors.push(error);

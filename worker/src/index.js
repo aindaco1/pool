@@ -21557,6 +21557,7 @@ async function handleRecoverCheckout(request, env) {
         campaign,
         campaignSlug,
         pledgeData: pledge,
+        notify: body.sendEmail !== false,
         supportItems: canonicalContribution.supportItems,
         selectedTiers: canonicalContribution.selectedTiers
       });

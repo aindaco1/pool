@@ -90,6 +90,24 @@ describe('durable pledge notifications', () => {
     expect(confirmations).toEqual([]);
   });
 
+  it('does not consume an invisible audience member or block the other recipients', async () => {
+    const { env, save, run, jobs } = setup();
+    const first = await save('temporarily-invisible', 5000);
+    await save('visible', 5000);
+    await env.PLEDGES.put(DISPATCH_PREFIX + 'film:goal', JSON.stringify({
+      campaignSlug: 'film', id: 'goal', milestone: 'goal', pledgedAmount: 10000, goalAmount: 10000,
+      audience: [[first.orderId], ['visible']], occurredAt: first.createdAt
+    }));
+    await env.PLEDGES.delete('pledge:' + first.orderId);
+    await expect(run()).rejects.toThrow('not visible');
+    expect(jobs().map(j => j.payload.email)).toEqual(['visible@example.test']);
+    expect(await env.PLEDGES.get('milestones:film')).toBeNull();
+    await env.PLEDGES.put('pledge:' + first.orderId, JSON.stringify(first));
+    await run();
+    expect(jobs()).toHaveLength(2);
+    expect(await env.PLEDGES.get('milestones:film', { type: 'json' })).toContain('goal');
+  });
+
   it('never confirms an abandoned write or a cancelled pledge', async () => {
     const { env, save, run, jobs, confirmations } = setup();
     const p = await save('uncommitted', 12000);
