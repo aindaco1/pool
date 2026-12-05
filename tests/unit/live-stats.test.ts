@@ -776,12 +776,13 @@ describe('live-stats runtime integration', () => {
     const names = ['Lucky Sevens', "Crazy 8’s", 'The Perfect Jackpot!'];
     const section = document.createElement('section');
     section.dataset.stretchSection = '';
-    const list = document.createElement('ul');
+    const list = document.createElement('div');
     section.append(list);
     markers.forEach((marker, index) => {
       marker.dataset.revealAt = String([6000, 7777, 8888][index]);
       marker.innerHTML = '<span class="progress-marker__desc">???</span>';
-      const row = document.createElement('li');
+      const row = document.createElement('article');
+      row.dataset.stretchGoal = '';
       row.innerHTML = '<strong data-stretch-title></strong><span data-stretch-funded></span>';
       row.querySelector('strong')!.textContent = names[index];
       list.append(row);
@@ -798,12 +799,12 @@ describe('live-stats runtime integration', () => {
 
     await refresh(600000);
     expect(markers.map(marker => marker.textContent)).toEqual([names[0], '???', '???']);
-    expect(list.querySelectorAll('li:not([hidden])')).toHaveLength(1);
+    expect(list.querySelectorAll('[data-stretch-goal]:not([hidden])')).toHaveLength(1);
     await refresh(1000000);
     expect(wrap.querySelectorAll('.progress-marker--stretch.progress-marker--achieved')).toHaveLength(3);
     await refresh(996000);
     expect(markers.map(marker => marker.textContent)).toEqual(names);
-    expect(list.querySelectorAll('li:not([hidden])')).toHaveLength(3);
+    expect(list.querySelectorAll('[data-stretch-goal]:not([hidden])')).toHaveLength(3);
     expect(list.querySelectorAll('[data-stretch-funded]:not([hidden])')).toHaveLength(2);
     expect(markers[2].classList.contains('progress-marker--achieved')).toBe(false);
     expect(wrap.querySelector('[data-live-pledged]')?.textContent).toBe('$9,960');

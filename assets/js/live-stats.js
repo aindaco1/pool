@@ -409,7 +409,7 @@ function updateProgressBar(wrap, stats) {
   updateMarkerState(wrap, '.progress-marker--goal', pledgedDollars >= goal);
 
   // The template emits one detail row per public marker, in campaign order.
-  const stretchRows = stretchSection?.querySelectorAll('li') || [];
+  const stretchRows = stretchSection?.querySelectorAll('[data-stretch-goal], li') || [];
   let anyRevealed = false;
   wrap.querySelectorAll('.progress-marker--stretch').forEach((marker, index) => {
     const reached = pledgedDollars >= Number(marker.dataset.threshold);

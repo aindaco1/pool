@@ -4,7 +4,8 @@
 .progress-wrap {
   position: relative;
   margin: 24px 0;
-  padding-right: 60px;
+  --progress-end-space: 60px;
+  padding-right: var(--progress-end-space);
   overflow: visible;
   
   @include ms {
@@ -13,7 +14,7 @@
   
   @include xsm {
     margin: 20px 0;
-    padding-right: 18px;
+    --progress-end-space: 18px;
   }
   
   &__bg {
@@ -223,18 +224,108 @@
   border: 1px solid $border--strong;
 }
 
+.progress-wrap:has(> .progress-stretch) {
+  padding-right: 0;
+
+  > .progress-bar { margin-right: var(--progress-end-space); }
+
+  > .progress-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: $space-xxs $space-sm;
+    scroll-margin-top: $space-xl;
+  }
+
+  .progress-meta__date {
+    display: inline-flex;
+    align-items: baseline;
+    gap: $space-sm;
+  }
+}
+
 .progress-stretch {
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  background: $color--white;
-  color: $color--secondary;
-  border-radius: $radius--md;
+  margin-top: $space-3xl;
+  scroll-margin-top: $space-4xl;
   text-align: left;
 
-  h3, ul, p { margin: 0; }
-  ul { list-style: none; padding: 0; }
-  summary { padding: 0.35rem 0; cursor: pointer; }
-  p { padding-bottom: 0.5rem; }
+  @include xsm { margin-top: $space-2xl; }
+
+  h2 {
+    @include type-section-title;
+    color: $color--primary;
+    margin: 0 0 $space-sm;
+  }
+
+  &__goals {
+    @include surface-card;
+    padding-inline: $space-xl;
+
+    @include xsm { padding-inline: $space-md; }
+  }
+
+  &__goal:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, max-content) minmax(0, 1fr);
+    gap: $space-xl;
+    padding-block: $space-md;
+
+    ~ .progress-stretch__goal:not([hidden]) { border-top: 1px solid $border--default; }
+
+    @include xsm {
+      grid-template-columns: minmax(0, 1fr);
+      gap: $space-xxs;
+      padding-block: $space-sm;
+    }
+  }
+
+  &__target {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: $space-xxs;
+
+    @include xsm {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: $space-sm;
+    }
+  }
+
+  &__amount {
+    @include type-ui;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: $color--primary;
+  }
+
+  &__status {
+    @include type-meta;
+    font-weight: 600;
+
+    [aria-hidden] {
+      margin-inline-end: 0.25em;
+      color: $color--success;
+    }
+  }
+
+  &__copy {
+    overflow-wrap: anywhere;
+
+    h3 {
+      @include type-card-title;
+      margin: 0;
+    }
+
+    p {
+      color: $ink--default;
+      line-height: 1.6;
+      margin: $space-xxs 0 0;
+    }
+
+    p + p { margin-top: 0.375rem; }
+  }
 }
 
 // Compact progress bar for manage pledge page

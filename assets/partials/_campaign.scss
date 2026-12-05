@@ -625,13 +625,7 @@ $campaign-share-tablet-breakpoint: 1200px;
     width: 0;
     background: $color--white;
     transition: width 0.3s ease;
-
-	    @for $i from 0 through 100 {
-	      &--w-#{$i} {
-	        width: $i * 1%;
-	      }
-	    }
-	  }
+  }
 }
 
 .content {
