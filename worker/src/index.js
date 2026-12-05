@@ -12277,6 +12277,16 @@ async function handleAdminRebuild(request, env) {
   }, 500);
 }
 
+// Keep independent campaign reads within the Worker's outbound connection budget.
+async function readCampaignBatches(campaigns, read) {
+  const results = [];
+  const batchSize = 4;
+  for (let start = 0; start < campaigns.length; start += batchSize) {
+    results.push(...await Promise.all(campaigns.slice(start, start + batchSize).map(read)));
+  }
+  return results;
+}
+
 async function handleAdminDashboardSummary(request, env) {
   const auth = await requireAdminSession(request, env, 'campaign:read');
   if (!auth.ok) return auth.response;
@@ -12295,8 +12305,9 @@ async function handleAdminDashboardSummary(request, env) {
     pledgeCount: 0
   };
 
-  for (const campaign of allowedCampaigns) {
-    const stats = await getCampaignStats(env, campaign.slug);
+  const statsByCampaign = await readCampaignBatches(allowedCampaigns, campaign => getCampaignStats(env, campaign.slug));
+  for (const [index, campaign] of allowedCampaigns.entries()) {
+    const stats = statsByCampaign[index];
     const pledgedAmount = Number(stats?.pledgedAmount || 0);
     const pledgeCount = Number(stats?.pledgeCount || 0);
     const goalAmount = Number(campaign?.goal_amount || 0);
@@ -12743,8 +12754,7 @@ function parseAdminDelimitedList(value) {
     .filter(Boolean);
 }
 
-async function adminUserSettingsRows(env) {
-  const users = await getEffectiveAdminUsers(env);
+function adminUserSettingsRows(users) {
   return users.map((user) => ({
     name: user.name || '',
     email: user.email,
@@ -13279,7 +13289,7 @@ async function getAdminCampaignPreviewAccessCampaign(env, campaignSlug) {
   return draft ? mergeAdminCampaignAuthoring(campaign, draft) : campaign;
 }
 
-async function getUnpublishedAdminCampaigns(env) {
+async function getUnpublishedAdminCampaigns(env, publicCatalog) {
   if (isLocalAdminRepoWritesEnabled(env)) {
     const campaigns = [];
     const files = await listLocalAdminCampaignMarkdownFiles(env);
@@ -13310,21 +13320,27 @@ async function getUnpublishedAdminCampaigns(env) {
   ) {
     return cachedUnpublishedAdminCampaigns;
   }
-  const listed = await listGitHubDirectory(env, '_campaigns', { quiet: true });
+  const [listed, catalog] = await Promise.all([
+    listGitHubDirectory(env, '_campaigns', { quiet: true }),
+    publicCatalog || getCampaigns(env)
+  ]);
   if (!listed.ok) return [];
+  const publishedRevisions = new Map();
+  for (const campaign of catalog?.campaigns || []) {
+    if (isValidSlug(campaign?.slug) && /^[0-9a-f]{40}$/.test(campaign.source_blob_sha || '')) {
+      publishedRevisions.set(getAdminCampaignMarkdownPath(campaign.slug), campaign.source_blob_sha);
+    }
+  }
   const markdownFiles = listed.entries
     .filter((entry) => entry.type === 'file' && /\.md$/i.test(entry.name))
-    .slice(0, 100);
-  const campaigns = [];
-  for (const entry of markdownFiles) {
+    .slice(0, 100)
+    .filter((entry) => !entry.sha || publishedRevisions.get(entry.path) !== entry.sha);
+  const sourceCampaigns = await readCampaignBatches(markdownFiles, async (entry) => {
     const file = await getGitHubTextFile(env, entry.path);
-    if (!file.ok) continue;
-    const campaign = normalizeAdminCampaignFromMarkdown(file.content, {
-      path: entry.path,
-      sha: file.sha || entry.sha
-    });
-    if (campaign && isAdminPreviewOnlyCampaign(campaign)) campaigns.push(campaign);
-  }
+    if (!file.ok) return null;
+    return normalizeAdminCampaignFromMarkdown(file.content, { path: entry.path, sha: file.sha || entry.sha });
+  });
+  const campaigns = sourceCampaigns.filter(campaign => campaign && isAdminPreviewOnlyCampaign(campaign));
   cachedUnpublishedAdminCampaigns = campaigns;
   cachedUnpublishedAdminCampaignsAt = now;
   cachedUnpublishedAdminCampaignsKey = cacheKey;
@@ -13332,9 +13348,10 @@ async function getUnpublishedAdminCampaigns(env) {
 }
 
 async function getAdminCampaigns(env) {
+  const publicCatalog = getCampaigns(env);
   const [{ campaigns }, unpublishedCampaigns] = await Promise.all([
-    getCampaigns(env),
-    getUnpublishedAdminCampaigns(env)
+    publicCatalog,
+    getUnpublishedAdminCampaigns(env, publicCatalog)
   ]);
   const bySlug = new Map();
   for (const campaign of Array.isArray(campaigns) ? campaigns : []) {
@@ -14153,7 +14170,7 @@ async function handleAdminSettings(request, env) {
         ['Button Radius', env.EMAIL_BUTTON_RADIUS, editableAdminSetting('design.radius_lg')]
       ]),
       adminSettingsSection('Users', [
-        ['Users', await adminUserSettingsRows(env), {
+        ['Users', adminUserSettingsRows(adminUsers), {
           ...editableAdminSetting('admin.users', 'admin_users'),
           campaignOptions: adminCampaignOptions(campaigns),
           currentUserEmail: auth.user.email
