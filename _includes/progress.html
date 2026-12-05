@@ -127,37 +127,47 @@
           </span>
         </div>
         {% capture stretch_row %}
-          <li{% unless s_unlocked %} hidden{% endunless %}>
-            <details>
-              <summary><strong data-stretch-title>{{ s.title | escape }}</strong> · {{ s_threshold | money }} <span data-stretch-funded{% unless s_achieved %} hidden{% endunless %}>({% include t.html key="progress_markers.reached" lang=current_lang %})</span></summary>
-              {% if s.description and s.description != empty %}<p>{{ s.description | escape | newline_to_br }}</p>{% endif %}
-            </details>
-          </li>
+          <article class="progress-stretch__goal" data-stretch-goal{% unless s_unlocked %} hidden{% endunless %}>
+            <div class="progress-stretch__target">
+              <strong class="progress-stretch__amount">{{ s_threshold | money }}</strong>
+              <span class="progress-stretch__status" data-stretch-funded{% unless s_achieved %} hidden{% endunless %}>
+                <span aria-hidden="true">✓</span> {% include t.html key="progress_markers.reached" lang=current_lang %}
+              </span>
+            </div>
+            <div class="progress-stretch__copy">
+              <h3 data-stretch-title>{{ s.title | escape }}</h3>
+              {% assign description_lines = s.description | escape | newline_to_br | split: '<br />' %}
+              {% for line in description_lines %}
+                {% assign paragraph = line | strip %}
+                {% if paragraph != empty %}<p>{{ paragraph }}</p>{% endif %}
+              {% endfor %}
+            </div>
+          </article>
         {% endcapture %}
         {% assign stretch_rows = stretch_rows | append: stretch_row %}
         {% assign reveal_at = s_threshold %}
       {% endfor %}
     {% endif %}
   </div>
-  <div class="progress-meta">
-    <strong data-live-pledged>{{ pledged_num | money }}</strong> of {{ goal_num | money }}
+  <div class="progress-meta"{% if stretch_rows and stretch_rows != empty %} id="campaign-funding"{% endif %}>
+    <span><strong data-live-pledged>{{ pledged_num | money }}</strong> {% include t.html key="misc.of" lang=current_lang %} {{ goal_num | money }}</span>
     {% if include.state == 'upcoming' and include.start_date %}
       {% capture start_formatted %}{% include localized-date.html date=include.start_date lang=current_lang %}{% endcapture %}
-      · {% include t.html key="progress_markers.starts" lang=current_lang date=start_formatted %}
+      <span class="progress-meta__date"><span aria-hidden="true">·</span> {% include t.html key="progress_markers.starts" lang=current_lang date=start_formatted %}</span>
     {% elsif include.deadline %}
       {% if include.state == 'post' %}
         {% capture end_formatted %}{% include localized-date.html date=include.deadline lang=current_lang %}{% endcapture %}
-        · {% include t.html key="progress_markers.ended" lang=current_lang date=end_formatted %}
+        <span class="progress-meta__date"><span aria-hidden="true">·</span> {% include t.html key="progress_markers.ended" lang=current_lang date=end_formatted %}</span>
       {% else %}
         {% capture end_formatted %}{% include localized-date.html date=include.deadline lang=current_lang %}{% endcapture %}
-        · {% include t.html key="progress_markers.ends" lang=current_lang date=end_formatted %}
+        <span class="progress-meta__date"><span aria-hidden="true">·</span> {% include t.html key="progress_markers.ends" lang=current_lang date=end_formatted %}</span>
       {% endif %}
     {% endif %}
   </div>
   {% if stretch_rows and stretch_rows != empty %}
-    <section class="progress-stretch" data-stretch-section{% unless any_revealed %} hidden{% endunless %}>
-      <h3>{% include t.html key="progress_markers.stretch_goals" lang=current_lang %}</h3>
-      <ul>{{ stretch_rows }}</ul>
+    <section class="progress-stretch" id="stretch-goals" aria-labelledby="stretch-goals-heading" data-stretch-section{% unless any_revealed %} hidden{% endunless %}>
+      <h2 id="stretch-goals-heading">{% include t.html key="progress_markers.stretch_goals" lang=current_lang %}</h2>
+      <div class="progress-stretch__goals">{{ stretch_rows }}</div>
     </section>
   {% endif %}
 </div>
