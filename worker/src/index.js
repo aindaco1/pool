@@ -1,3 +1,4 @@
+import { campaignChannel } from '../../shared/dust-wave-platform/packages/worker-core/src/campaign-channel.js';
 import { activePledges, fundingAmounts, recordPledgeNotice, prepareMilestoneDispatches, processPledgeNotifications, scheduleMilestoneDispatch } from './pledge-notifications.js';
 import { base64Encode } from '../../shared/dust-wave-platform/packages/worker-core/src/crypto.js';
 import { checkAddressConsistency } from './address-consistency.js';
@@ -17569,7 +17570,9 @@ function applyPledgeToAdminAnalytics(analytics, campaign, pledge = {}, supporter
   );
   incrementAdminAnalyticsBreakdown(analytics.referralBreakdown, getAdminReferralKey(pledge), amount);
   incrementAdminAnalyticsBreakdown(analytics.utmSourceBreakdown, getAdminUtmSourceKey(pledge), amount);
-  incrementAdminAnalyticsBreakdown(analytics.utmMediumBreakdown, getAdminUtmMediumKey(pledge), amount);
+  const medium = getAdminUtmMediumKey(pledge);
+  incrementAdminAnalyticsBreakdown(analytics.channelBreakdown, campaignChannel(medium), amount);
+  incrementAdminAnalyticsBreakdown(analytics.utmMediumBreakdown, medium, amount);
   incrementAdminAnalyticsBreakdown(analytics.utmCampaignBreakdown, getAdminUtmCampaignKey(pledge), amount);
   incrementAdminAnalyticsBreakdown(analytics.utmContentBreakdown, getAdminUtmContentKey(pledge), amount);
 }
@@ -17591,6 +17594,7 @@ async function buildAdminCampaignAnalytics(env, campaign) {
     languageBreakdown: new Map(),
     referralBreakdown: new Map(),
     utmSourceBreakdown: new Map(),
+    channelBreakdown: new Map(),
     utmMediumBreakdown: new Map(),
     utmCampaignBreakdown: new Map(),
     utmContentBreakdown: new Map(),
@@ -17625,6 +17629,7 @@ async function buildAdminCampaignAnalytics(env, campaign) {
       languageBreakdown: mapAdminAnalyticsBreakdown(analytics.languageBreakdown),
       referralBreakdown: mapAdminAnalyticsBreakdown(analytics.referralBreakdown),
       utmSourceBreakdown: mapAdminAnalyticsBreakdown(analytics.utmSourceBreakdown),
+      channelBreakdown: mapAdminAnalyticsBreakdown(analytics.channelBreakdown),
       utmMediumBreakdown: mapAdminAnalyticsBreakdown(analytics.utmMediumBreakdown),
       utmCampaignBreakdown: mapAdminAnalyticsBreakdown(analytics.utmCampaignBreakdown),
       utmContentBreakdown: mapAdminAnalyticsBreakdown(analytics.utmContentBreakdown)
@@ -17725,6 +17730,7 @@ async function handleAdminAnalytics(request, env) {
   const languageBreakdown = new Map();
   const referralBreakdown = new Map();
   const utmSourceBreakdown = new Map();
+  const channelBreakdown = new Map();
   const utmMediumBreakdown = new Map();
   const utmCampaignBreakdown = new Map();
   const utmContentBreakdown = new Map();
@@ -17734,6 +17740,7 @@ async function handleAdminAnalytics(request, env) {
     mergeAdminAnalyticsBreakdowns(languageBreakdown, campaign.languageBreakdown);
     mergeAdminAnalyticsBreakdowns(referralBreakdown, campaign.referralBreakdown);
     mergeAdminAnalyticsBreakdowns(utmSourceBreakdown, campaign.utmSourceBreakdown);
+    mergeAdminAnalyticsBreakdowns(channelBreakdown, campaign.channelBreakdown);
     mergeAdminAnalyticsBreakdowns(utmMediumBreakdown, campaign.utmMediumBreakdown);
     mergeAdminAnalyticsBreakdowns(utmCampaignBreakdown, campaign.utmCampaignBreakdown);
     mergeAdminAnalyticsBreakdowns(utmContentBreakdown, campaign.utmContentBreakdown);
@@ -17757,6 +17764,7 @@ async function handleAdminAnalytics(request, env) {
     referralBreakdown: unchanged ? [] : mapAdminAnalyticsBreakdown(referralBreakdown),
     referralLabels,
     utmSourceBreakdown: unchanged ? [] : mapAdminAnalyticsBreakdown(utmSourceBreakdown),
+    channelBreakdown: unchanged ? [] : mapAdminAnalyticsBreakdown(channelBreakdown),
     utmMediumBreakdown: unchanged ? [] : mapAdminAnalyticsBreakdown(utmMediumBreakdown),
     utmCampaignBreakdown: unchanged ? [] : mapAdminAnalyticsBreakdown(utmCampaignBreakdown),
     utmContentBreakdown: unchanged ? [] : mapAdminAnalyticsBreakdown(utmContentBreakdown),

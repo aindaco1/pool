@@ -5088,6 +5088,12 @@ diary:
       expect.objectContaining({ key: 'email', count: 1, amount: 7000 }),
       expect.objectContaining({ key: 'instagram', count: 1, amount: 5000 })
     ]));
+    expect(body.channelBreakdown).toEqual([
+      { key: 'email', count: 1, amount: 7000 },
+      { key: 'social', count: 1, amount: 5000 }
+    ]);
+    expect(body.campaigns.find((row: { slug: string }) => row.slug === 'hand-relations').channelBreakdown)
+      .toEqual(body.channelBreakdown);
     expect(body.utmMediumBreakdown).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: 'newsletter', count: 1, amount: 7000 }),
       expect.objectContaining({ key: 'social', count: 1, amount: 5000 })

@@ -662,6 +662,8 @@ The Supporters tab shows role-scoped supporter rows with live filtering, sorting
 
 Analytics is derived from existing pledge indexes and campaign summaries. It does not create analytics-specific KV writes on view.
 
+Top campaign channels groups pledge records by their saved UTM medium. Counts and amounts follow the existing pledge breakdown, including cancelled records. Untagged means the pledge has no recorded medium.
+
 The dashboard shows cards for pledge totals, revenue categories, net revenue after allocated processor fees, tax, shipping, Stripe fees, pledge status, supporters, average pledge, campaign add-ons, referral attribution, UTM source/medium/campaign/content, fulfillment type, language, and other pledge-derived breakdowns. Money values display exact cents.
 
 If a campaign is missing its `campaign-pledges:<slug>` projection, Analytics stays read-only, returns a zeroed campaign row, and shows a non-blocking missing-index notice instead of listing pledge truth or failing the Marketing tab.

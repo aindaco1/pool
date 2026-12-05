@@ -6645,6 +6645,7 @@
       }
       return titleCaseAnalyticsKey(normalized);
     }
+    if (group === 'channel') return t('analytics_channel_' + normalized, titleCaseAnalyticsKey(normalized));
     if (group === 'utm') {
       if (!normalized || normalized === 'none') return t('analytics_utm_none', 'No UTM source');
       return titleCaseAnalyticsKey(normalized);
@@ -6875,6 +6876,7 @@
     breakdowns.append(
       renderAnalyticsBreakdown(t('analytics_referral_breakdown', 'Referral codes'), data?.referralBreakdown || [], 'referral', { referralLabels: referralLabels }),
       renderAnalyticsBreakdown(t('analytics_language_breakdown', 'Language'), data?.languageBreakdown || [], 'language'),
+      renderAnalyticsBreakdown(t('analytics_channels', 'Top campaign channels'), data?.channelBreakdown || [], 'channel'),
       renderAnalyticsBreakdown(t('analytics_utm_breakdown', 'UTM sources'), data?.utmSourceBreakdown || [], 'utm'),
       renderAnalyticsBreakdown(t('analytics_utm_medium_breakdown', 'UTM mediums'), data?.utmMediumBreakdown || [], 'utmMedium'),
       renderAnalyticsBreakdown(t('analytics_utm_campaign_breakdown', 'UTM campaigns'), data?.utmCampaignBreakdown || [], 'utmCampaign'),

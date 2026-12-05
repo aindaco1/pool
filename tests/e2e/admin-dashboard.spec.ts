@@ -806,6 +806,7 @@ async function routeAdminWorker(page: any, options: { role?: AdminRole } = {}) {
         referralBreakdown: [{ key: 'newsletter', count: 1, amount: 5000 }],
         languageBreakdown: [{ key: 'en', count: 1, amount: 5000 }],
         utmSourceBreakdown: [{ key: 'email', count: 1, amount: 5000 }],
+        channelBreakdown: [{ key: 'email', count: 1, amount: 5000 }],
         utmMediumBreakdown: [{ key: 'newsletter', count: 1, amount: 5000 }],
         utmCampaignBreakdown: [{ key: 'hand-relations', count: 1, amount: 5000 }],
         utmContentBreakdown: [{ key: 'launch-list', count: 1, amount: 5000 }],
@@ -2533,6 +2534,8 @@ test.describe('Admin Dashboard', () => {
     await selectAdminSection(page, 'Analytics');
     await expect.poll(() => calls.analytics.length).toBe(1);
     await expect(page.locator('#admin-analytics-results')).toContainText('Pledged');
+    const channelCard = page.locator('.admin-analytics__card').filter({ hasText: 'Top campaign channels' });
+    await expect(channelCard.locator('li')).toContainText('Email');
     await expect(page.locator('#admin-analytics-results')).toContainText('UTM mediums');
 
     await selectAdminSection(page, 'Campaigns');
