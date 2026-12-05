@@ -1248,7 +1248,7 @@ describe('Worker business logic hardening', () => {
       orderId: 'pool-intent-campaign-add-on-123'
     });
 
-    const env = createEnv();
+    const env = createEnv({ EMAIL_OUTBOX_ENABLED: 'true' });
     const kv = env.PLEDGES as MockKVNamespace;
     await kv.put('pledge:pool-intent-campaign-add-on-123', JSON.stringify({
       orderId: 'pool-intent-campaign-add-on-123',
@@ -1303,6 +1303,7 @@ describe('Worker business logic hardening', () => {
     );
 
     expect(response.status).toBe(200);
+    expect([...kv.store.keys()].some(key => key.startsWith('pool:pledge-notice:v1:pool-intent-campaign-add-on-123:modified:'))).toBe(true);
     await expect(kv.get('pledge:pool-intent-campaign-add-on-123', { type: 'json' })).resolves.toMatchObject({
       subtotal: 1900,
       goalTrackingSubtotal: 1600,
@@ -5168,6 +5169,58 @@ describe('Worker business logic hardening', () => {
     expect(await env.PLEDGES.get(`pledge:${orderId}`, { type: 'json' })).toMatchObject({
       stripeCustomerId: 'cus_shared', stripePaymentMethodId: 'pm_saved', charged: false
     });
+    expect(mockStripeClient.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
+  it('recovers the missing confirmation after a saved-pledge checkout retry skips the original send', async () => {
+    const env = createEnv({
+      EMAIL_OUTBOX_ENABLED: 'true', CHECKOUT_PROVIDER: 'first_party', CHECKOUT_UI_MODE: 'custom',
+      CHECKOUT_INTENT_SECRET: 'checkout_secret', CHECKOUT_INTENTS: new MockCheckoutIntentNamespace(),
+      TIER_INVENTORY_COORDINATOR: new MockTierInventoryNamespace(), TAX_PROVIDER: 'offline_rules'
+    });
+    const ctx = { waitUntil: () => {} };
+    const kv = env.PLEDGES as MockKVNamespace;
+    const request = (path: string, body: unknown) => new Request('https://pool.test/' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const start = await worker.fetch(request('checkout-intent/start', {
+      items: [{ id: 'sunder__blu-ray', quantity: 1 }], email: 'buyer@example.com',
+      shippingAddress: { country: 'US', postalCode: '80205' }
+    }), env, ctx);
+    const { orderId } = await start.json();
+    expect(start.status).toBe(200);
+    const metadata = mockStripeClient.checkout.sessions.create.mock.calls.at(-1)?.[0].metadata;
+    const session = {
+      id: 'cs_test_default_123', status: 'complete', mode: 'setup', metadata,
+      customer_email: 'buyer@example.com', customer: 'cus_123', setup_intent: 'seti_123',
+      collected_information: { shipping_details: { name: 'Buyer', address: {
+        line1: '123 Test St', city: 'Denver', state: 'CO', postal_code: '80205', country: 'US'
+      } } }
+    };
+    mockStripeClient.checkout.sessions.retrieve.mockResolvedValue(session);
+    const put = kv.put.bind(kv);
+    vi.spyOn(kv, 'put').mockImplementation(async (key, value) => {
+      if (key === 'pending-checkout:' + orderId && JSON.parse(value).confirmedAt) throw Error('interrupted');
+      await put(key, value);
+    });
+    const complete = () => worker.fetch(request('checkout-intent/complete', { orderId, sessionId: session.id }), env, ctx);
+    expect((await complete()).status).toBe(500);
+    const saved = await kv.get('pledge:' + orderId, { type: 'json' });
+    expect(saved.pledgeStatus).toBe('active');
+    expect((await complete()).status).toBe(200);
+    const jobs = () => [...kv.store.keys()].filter(key => key.startsWith('pool:email-outbox:v1:'));
+    expect(jobs()).toHaveLength(0);
+    const noticeKey = 'pool:pledge-notice:v1:' + orderId + ':created';
+    const notice = await kv.get(noticeKey, { type: 'json' });
+    expect(notice).toMatchObject({ campaignSlug: 'sunder', orderId });
+    await put(noticeKey, JSON.stringify({ ...notice, readyAt: Date.now() - 1 }));
+    const scheduler = (await import('../../worker/src/index.js')).default;
+    await scheduler.scheduled({ cron: '* * * * *' }, env, ctx);
+    expect(jobs()).toHaveLength(1);
+    const job = await kv.get(jobs()[0], { type: 'json' });
+    expect(job).toMatchObject({ kind: 'supporter', payload: { email: saved.email, subtotal: saved.subtotal,
+      shipping: saved.shipping, campaignSlug: 'sunder', token: expect.any(String) } });
+    expect(await kv.get(noticeKey)).toBeNull();
     expect(mockStripeClient.paymentIntents.create).not.toHaveBeenCalled();
   });
 

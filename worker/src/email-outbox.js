@@ -79,6 +79,12 @@ async function writeQueueState(env, { hasPending, nextDueAt = '' }) {
   );
 }
 
+async function wakeEmailOutbox(env, nextAttemptAt) {
+  const state = await env.PLEDGES.get(EMAIL_OUTBOX_QUEUE_STATE_KEY, { type: 'json' });
+  if (state?.hasPending && (!state.nextDueAt || Date.parse(state.nextDueAt) <= Date.parse(nextAttemptAt))) return;
+  await writeQueueState(env, { hasPending: true, nextDueAt: nextAttemptAt });
+}
+
 export async function enqueueEmailOutbox(env, {
   kind,
   payload,
@@ -96,10 +102,14 @@ export async function enqueueEmailOutbox(env, {
   if (['accepted', 'delivered'].includes(delivered?.status) || existing?.status === 'sent') {
     return { sent: true, queued: false, deduped: true, jobId, providerId: delivered?.providerId || '' };
   }
+  if (['milestone', 'supporter'].includes(kind) && ['bounced', 'complained', 'suppressed', 'failed', 'expired'].includes(delivered?.status)) {
+    return { sent: false, queued: false, deduped: true, jobId, terminalStatus: delivered.status };
+  }
   if (delivered?.status === 'ambiguous' || delivered?.retryWindowClosedAt) {
     return { sent: false, queued: false, deduped: true, jobId, reason: 'Delivery requires reconciliation' };
   }
   if (existing && ['pending', 'processing', 'retry'].includes(existing.status)) {
+    await wakeEmailOutbox(env, existing.nextAttemptAt || new Date().toISOString());
     return { sent: true, queued: true, deduped: true, jobId };
   }
 
@@ -114,7 +124,7 @@ export async function enqueueEmailOutbox(env, {
   });
   if (!created.ok) return { sent: false, queued: false, reason: created.reason, jobId };
   await env.PLEDGES.put(outboxJobKey(jobId), created.serialized, { expirationTtl: EMAIL_OUTBOX_PAYLOAD_TTL_SECONDS });
-  await writeQueueState(env, { hasPending: true, nextDueAt: created.record.nextAttemptAt });
+  await wakeEmailOutbox(env, created.record.nextAttemptAt);
   return { sent: true, queued: true, deduped: false, jobId };
 }
 

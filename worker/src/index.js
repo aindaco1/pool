@@ -1,3 +1,4 @@
+import { activePledges, fundingAmounts, recordPledgeNotice, prepareMilestoneDispatches, processPledgeNotifications, scheduleMilestoneDispatch } from './pledge-notifications.js';
 import { base64Encode } from '../../shared/dust-wave-platform/packages/worker-core/src/crypto.js';
 import { checkAddressConsistency } from './address-consistency.js';
 import { getGitHubWorkflowRun } from './deployment-status.js';
@@ -194,6 +195,12 @@ function configureWorkerLogging(env) {
   console = getScopedConsole(env, 'index');
 }
 
+function usesDurableEmail(env) {
+  const setting = String(env.EMAIL_OUTBOX_ENABLED || '').trim().toLowerCase();
+  return setting !== 'false' && (getAppMode(env) !== 'test' || setting === 'true') &&
+    String(env.POOL_EMAIL_DRY_RUN || env.RESEND_EMAIL_DRY_RUN || '').toLowerCase() !== 'true';
+}
+
 function emailOutboxOptions(payload = {}) {
   const cleaned = { ...(payload || {}) };
   const dedupeKey = String(cleaned._outboxDedupeKey || '');
@@ -205,13 +212,11 @@ function emailOutboxOptions(payload = {}) {
 
 async function queuePoolEmail(env, kind, payload = {}) {
   const options = emailOutboxOptions(payload);
-  const directForTests = getAppMode(env) === 'test' && String(env.EMAIL_OUTBOX_ENABLED || '').toLowerCase() !== 'true';
-  const directForDryRun = String(env.POOL_EMAIL_DRY_RUN || env.RESEND_EMAIL_DRY_RUN || '').toLowerCase() === 'true';
   const outboxDisabled = String(env.EMAIL_OUTBOX_ENABLED || '').trim().toLowerCase() === 'false';
   if (outboxDisabled && ['announcement', 'diary', 'milestone'].includes(kind)) {
     options.payload = await withCampaignEmailUnsubscribe(env, options.payload);
   }
-  if (directForTests || directForDryRun || outboxDisabled) {
+  if (!usesDurableEmail(env)) {
     if (kind === 'supporter') return sendSupporterEmailDirect(env, options.payload);
     if (kind === 'payment_failed') return sendPaymentFailedEmailDirect(env, options.payload);
     if (kind === 'pledge_modified') return sendPledgeModifiedEmailDirect(env, options.payload);
@@ -236,7 +241,7 @@ async function queuePoolEmail(env, kind, payload = {}) {
     expiresAt: options.expiresAt,
     campaignSlug: options.payload.campaignSlug || ''
   });
-  if (queued?.sent === false) throw new Error(queued.reason || 'Unable to queue email');
+  if (queued?.sent === false && !queued.terminalStatus) throw new Error(queued.reason || 'Unable to queue email');
   return queued;
 }
 
@@ -5268,11 +5273,14 @@ async function persistNewPledge(env, {
   campaignSlug,
   pledgeData,
   supportItems = [],
-  selectedTiers = []
+  selectedTiers = [],
+  notify = false
 }) {
   if (!env.PLEDGES) {
     return { success: false, error: 'PLEDGES KV not configured' };
   }
+
+  if (notify && usesDurableEmail(env)) await recordPledgeNotice(env, pledgeData, 'created');
 
   const inventoryClaim = await confirmOrClaimSelectedTierInventory(
     env,
@@ -6210,6 +6218,15 @@ export default {
       }
     }
 
+    if ((!cronExpression || cronExpression === PLATFORM_SCHEDULER_CRON) && env.PLEDGES && usesDurableEmail(env)) {
+      try {
+        await processPledgeNotifications(env, { getCampaign, confirm: recoverPledgeConfirmation, sendMilestone: enqueueMilestoneRecipient });
+      } catch (error) {
+        console.error('Pledge notification reconciliation failed:', error.message);
+        await env.PLEDGES.put('cron:lastError', JSON.stringify({ at: now.toISOString(), error: error.message }), { expirationTtl: 604800 });
+      }
+    }
+
     const shouldRunRetry = cronExpression === SUPPORTER_EMAIL_RETRY_CRON ||
       (cronExpression === PLATFORM_SCHEDULER_CRON && shouldRunSupporterEmailRetryNow(now));
     if (shouldRunRetry) {
@@ -6629,6 +6646,10 @@ async function attemptSupporterEmailDelivery(env, { orderId, payload, attempts =
       ...payload,
       _outboxDedupeKey: `supporter-confirmation:${normalizedOrderId}`
     });
+    if (delivery?.terminalStatus) {
+      await clearSupporterEmailRetry(env, normalizedOrderId);
+      return { ok: false, terminalStatus: delivery.terminalStatus, error: 'Confirmation already has a terminal delivery outcome' };
+    }
     const queued = delivery?.queued === true;
     await clearSupporterEmailRetry(env, normalizedOrderId);
     await updatePledgeEmailDeliveryState(env, normalizedOrderId, {
@@ -6652,6 +6673,29 @@ async function attemptSupporterEmailDelivery(env, { orderId, payload, attempts =
     });
     return { ok: false, error: message, nextAttemptAt: retryRecord?.nextAttemptAt || null };
   }
+}
+
+async function recoverPledgeConfirmation(env, campaign, pledge) {
+  const { orderId, email, campaignSlug, preferredLang, subtotal, tax, taxDetails, shipping, tipAmount, tipPercent } = pledge;
+  const token = await generateToken(env.MAGIC_LINK_SECRET, { orderId, email, campaignSlug });
+  await sendSupporterEmail(env, {
+    _outboxDedupeKey: `supporter-confirmation:${orderId}`,
+    email, campaignSlug, campaignTitle: campaign.title, preferredLang, subtotal, tax, taxDetails,
+    shipping, tipAmount, tipPercent, token, instagramUrl: campaign.instagram,
+    hasDecisions: campaign.has_decisions === true,
+    pledgeItems: buildPledgeItemsPayload(campaign, { ...pledge, hasPhysical: hasPhysicalReward(pledge) }, pledge.bundleAddOns)
+  });
+}
+
+async function enqueueMilestoneRecipient(env, campaign, job, pledge) {
+  const { orderId, email, campaignSlug, preferredLang } = pledge;
+  const token = await generateToken(env.MAGIC_LINK_SECRET, { orderId, email, campaignSlug });
+  await sendMilestoneEmail(env, {
+    email, campaignSlug, campaignTitle: campaign.title, preferredLang, token,
+    milestone: job.milestone, stretchGoalName: job.stretchGoalName,
+    pledgedAmount: job.pledgedAmount, goalAmount: job.goalAmount, instagramUrl: campaign.instagram,
+    _outboxDedupeKey: JSON.stringify(['milestone', campaignSlug, job.id, email.trim().toLowerCase()])
+  });
 }
 
 async function processQueuedSupporterEmails(env, { maxJobs = SUPPORTER_EMAIL_RETRY_BATCH_SIZE } = {}) {
@@ -7894,6 +7938,7 @@ async function persistFirstPartyCheckoutBundle({
       campaign,
       campaignSlug,
       pledgeData,
+      notify: true,
       supportItems: canonicalContribution.supportItems,
       selectedTiers: canonicalContribution.selectedTiers
     });
@@ -8503,6 +8548,7 @@ async function handleStripeWebhook(request, env, ctx) {
             campaign,
             campaignSlug,
             pledgeData,
+            notify: true,
             supportItems: canonicalContribution.supportItems,
             selectedTiers: canonicalContribution.selectedTiers
           });
@@ -9194,6 +9240,9 @@ async function handleModifyPledge(request, env) {
           await ensureAddOnInventorySoldProjection(env);
         }
 
+        if (usesDurableEmail(env) && nextPledgeData.goalTrackingSubtotal > (originalPledgeData.goalTrackingSubtotal ?? previousSubtotal)) {
+          await recordPledgeNotice(env, nextPledgeData, 'modified');
+        }
         await env.PLEDGES.put(`pledge:${targetOrderId}`, JSON.stringify(nextPledgeData));
         pledgeStored = true;
 
@@ -11302,6 +11351,7 @@ async function handleCampaignRunnerReport(request, env) {
  * Called after stats are updated with a new pledge
  */
 async function triggerMilestoneEmails(env, campaignSlug) {
+  if (usesDurableEmail(env)) return; // The scheduled, resumable dispatch owns production fan-out.
   try {
     const campaign = await getCampaign(env, campaignSlug);
     if (!campaign || !campaign.goal_amount) return;
@@ -11711,7 +11761,9 @@ async function handleBroadcastMilestone(request, env) {
     return jsonResponse({ error: 'Campaign not found' }, 404);
   }
 
-  const supporters = await getCampaignSupporters(env, campaignSlug);
+  const ledger = usesDurableEmail(env) ? (await activePledges(env, new Set([campaignSlug]))).get(campaignSlug) : null;
+  const supporters = ledger ? [...new Map(ledger.filter(p => p.email).map(p => [p.email.trim().toLowerCase(), p])).values()] :
+    await getCampaignSupporters(env, campaignSlug);
   
   // Build milestone ID for tracking (matches format used by checkMilestones)
   // For stretch goals, caller should provide stretchThreshold to form the ID
@@ -11737,6 +11789,13 @@ async function handleBroadcastMilestone(request, env) {
     });
   }
   
+  if (ledger && !alreadySent && getEffectiveState(campaign, env) === 'live' && !campaign.charged) {
+    await scheduleMilestoneDispatch(env, campaign, ledger, {
+      id: milestoneId, milestone, stretchGoalName, ...fundingAmounts(campaign, ledger), occurredAt: new Date().toISOString()
+    });
+    return jsonResponse({ success: true, campaignSlug, milestone, milestoneId, queued: supporters.length, sent: 0, failed: 0 });
+  }
+
   // Warn but don't block if already sent (admin may want to resend intentionally)
   if (alreadySent) {
     console.warn(`⚠️ Milestone ${milestoneId} already sent for ${campaignSlug}, proceeding anyway (manual broadcast)`);
@@ -11803,7 +11862,8 @@ async function handleMilestoneCheck(request, campaignSlug, env) {
     return jsonResponse({ error: 'Campaign not found' }, 404);
   }
 
-  const stats = await getCampaignStats(env, campaignSlug);
+  const ledger = usesDurableEmail(env) ? (await activePledges(env, new Set([campaignSlug]))).get(campaignSlug) : null;
+  const stats = ledger ? fundingAmounts(campaign, ledger) : await getCampaignStats(env, campaignSlug);
   const goalAmountCents = (campaign.goal_amount || 0) * 100;
   
   if (!goalAmountCents) {
@@ -11830,6 +11890,11 @@ async function handleMilestoneCheck(request, campaignSlug, env) {
       pendingMilestones: newMilestones,
       stretchGoals: campaign.stretch_goals || []
     });
+  }
+
+  if (ledger) {
+    const pending = await prepareMilestoneDispatches(env, campaign, ledger);
+    return jsonResponse({ success: true, campaignSlug, queued: true, milestones: pending, progress: `${(progress * 100).toFixed(1)}%`, sentMilestones });
   }
 
   if (newMilestones.length === 0) {

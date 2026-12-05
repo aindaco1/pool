@@ -967,14 +967,14 @@ export async function getSentMilestones(env, campaignSlug) {
 /**
  * Mark a milestone as sent
  */
-export async function markMilestoneSent(env, campaignSlug, milestone) {
+export async function markMilestoneSent(env, campaignSlug, milestone, skipped = []) {
   configureStatsLogging(env);
   if (!env.PLEDGES) return;
   
   const sent = await getSentMilestones(env, campaignSlug);
-  if (!sent.includes(milestone)) {
-    sent.push(milestone);
-    await env.PLEDGES.put(`milestones:${campaignSlug}`, JSON.stringify(sent));
+  const next = [...new Set([...sent, ...skipped, milestone])];
+  if (next.length !== sent.length) {
+    await env.PLEDGES.put(`milestones:${campaignSlug}`, JSON.stringify(next));
   }
 }
 
