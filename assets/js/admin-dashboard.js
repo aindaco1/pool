@@ -138,7 +138,15 @@
   var currentCampaignSettingsSections = [];
   var selectedCampaignSettingsSlug = sanitizedAdminStateValue(adminDashboardState.campaignSlug);
   var selectedCampaignSettingsSubtabs = normalizedAdminStateMap(adminDashboardState.campaignSubtabs);
-  var supporterCursor = 0;
+  var tableRowChoices = ['25', '50', '100', 'all'];
+  var campaignSelects = [
+    { select: supporterCampaign, key: 'supporters', all: 'filter_all' },
+    { select: reportCampaign, key: 'reports', all: 'filter_all' },
+    { select: analyticsCampaign, key: 'analytics', all: 'analytics_all_campaigns' },
+    { select: marketingCampaign, key: 'marketing' },
+    { select: contentCampaign }
+  ];
+  var supporterRequest = null;
   var supporterNextCursor = null;
   var supporterFilterTimer = 0;
   var marketingStorageKey = 'pool-admin-marketing-builder';
@@ -225,12 +233,12 @@
     return /^[A-Za-z0-9_-]+$/.test(text) ? text : '';
   }
 
-  function normalizedAdminStateMap(value) {
+  function normalizedAdminStateMap(value, allowEmpty) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     return Object.keys(value).reduce(function(map, key) {
       var normalizedKey = sanitizedAdminStateValue(key);
       var normalizedValue = sanitizedAdminStateValue(value[key]);
-      if (normalizedKey && normalizedValue) map[normalizedKey] = normalizedValue;
+      if (normalizedKey && (normalizedValue || (allowEmpty && value[key] === ''))) map[normalizedKey] = normalizedValue;
       return map;
     }, {});
   }
@@ -250,6 +258,8 @@
       settingsSection: sanitizedAdminStateValue(value.settingsSection),
       campaignSlug: sanitizedAdminStateValue(value.campaignSlug),
       campaignSubtab: sanitizedAdminStateValue(value.campaignSubtab),
+      campaignFilters: normalizedAdminStateMap(value.campaignFilters, true),
+      tableRows: normalizedAdminStateMap(value.tableRows),
       campaignSubtabs: normalizedAdminStateMap(value.campaignSubtabs)
     };
   }
@@ -1533,7 +1543,7 @@
       body.append(row);
     });
     table.append(body);
-    results.append(table);
+    appendRecordTable(results, table, 'performance');
   }
 
   async function loadPerformanceObservability(root) {
@@ -1583,6 +1593,11 @@
     if (adminSettingsReviewApi) return adminSettingsReviewApi;
     if (!window.PoolAdminSettingsReview?.create) return null;
     adminSettingsReviewApi = window.PoolAdminSettingsReview.create({
+      appendRecordTable: appendRecordTable,
+      tableRowControl: tableRowControl,
+      tableRowLimit: tableRowLimit,
+      rememberCampaignFilter: rememberCampaignFilter,
+      restoreCampaignFilter: restoreCampaignFilter,
       appendDescribedBy: appendDescribedBy,
       appendTableHeader: appendTableHeader,
       createProductLabelRow: createProductLabelRow,
@@ -5167,60 +5182,37 @@
     }
   }
 
-  function renderCampaignOptions(campaigns) {
-    [
-      { select: supporterCampaign, previous: supporterCampaign?.value },
-      { select: reportCampaign, previous: reportCampaign?.value },
-      { select: marketingCampaign, previous: marketingCampaign?.value },
-      { select: contentCampaign, previous: contentCampaign?.value }
-    ].forEach(function(target) {
-      if (!target.select) return;
-      target.select.replaceChildren();
-      var isSupporterCampaignSelect = target.select === supporterCampaign;
-      var isReportCampaignSelect = target.select === reportCampaign;
-      if (isSupporterCampaignSelect || isReportCampaignSelect) {
-        var allOption = document.createElement('option');
-        allOption.value = '';
-        allOption.textContent = t('filter_all', 'All');
-        target.select.append(allOption);
-      }
-      campaigns.forEach(function(campaign) {
-        var option = document.createElement('option');
-        option.value = campaign.slug;
-        option.textContent = campaign.title || campaign.slug;
-        target.select.append(option);
+  function rememberCampaignFilter(key, select) {
+    select.addEventListener('change', function() {
+      writeAdminDashboardState({
+        campaignFilters: Object.assign({}, adminDashboardState.campaignFilters, { [key]: select.value })
       });
-      if (target.previous && campaigns.some(function(campaign) { return campaign.slug === target.previous; })) {
-        target.select.value = target.previous;
-      } else if (isSupporterCampaignSelect || isReportCampaignSelect) {
-        target.select.value = '';
-      }
     });
-    renderAnalyticsOptions(campaigns);
+  }
+
+  function restoreCampaignFilter(key, select, fallback) {
+    var saved = adminDashboardState.campaignFilters?.[key] ?? fallback;
+    if (Array.from(select.options).some(function(option) { return option.value === saved; })) {
+      select.value = saved;
+    }
+  }
+
+  function renderCampaignOptions(campaigns) {
+    campaignSelects.forEach(function(target) {
+      if (!target.select) return;
+      var previous = target.select.value;
+      target.select.replaceChildren();
+      if (target.all) target.select.add(new Option(t(target.all, target.all === 'filter_all' ? 'All' : 'All campaigns'), ''));
+      campaigns.forEach(function(campaign) {
+        target.select.add(new Option(campaign.title || campaign.slug, campaign.slug));
+      });
+      restoreCampaignFilter(target.key, target.select, previous);
+    });
     resetMarketingBuilderFields();
     hydrateMarketingAnnouncementDraft();
     loadMarketingData();
     hydrateContentDraft();
     updateDirtyIndicators();
-  }
-
-  function renderAnalyticsOptions(campaigns) {
-    if (!(analyticsCampaign instanceof HTMLSelectElement)) return;
-    var previous = analyticsCampaign.value;
-    analyticsCampaign.replaceChildren();
-    var allOption = document.createElement('option');
-    allOption.value = '';
-    allOption.textContent = t('analytics_all_campaigns', 'All campaigns');
-    analyticsCampaign.append(allOption);
-    campaigns.forEach(function(campaign) {
-      var option = document.createElement('option');
-      option.value = campaign.slug;
-      option.textContent = campaign.title || campaign.slug;
-      analyticsCampaign.append(option);
-    });
-    if (previous && campaigns.some(function(campaign) { return campaign.slug === previous; })) {
-      analyticsCampaign.value = previous;
-    }
   }
 
   function readMarketingDraft() {
@@ -6199,7 +6191,7 @@
       tbody.append(tr);
     });
     table.append(thead, tbody);
-    wrap.append(table);
+    appendRecordTable(wrap, table, 'referrals');
     marketingReferralsRoot.append(heading, wrap);
   }
 
@@ -6304,7 +6296,7 @@
   }
 
   function renderAbandonedHealthOutcomes(container, outcomes, campaignSlug) {
-    var rows = Array.isArray(outcomes) ? outcomes.slice(0, 6) : [];
+    var rows = Array.isArray(outcomes) ? outcomes : [];
     var labelInfo = createProductLabelRow(
       t('abandoned_recent_outcomes_title', 'Recent reminder outcomes'),
       t('abandoned_recent_outcomes_help', 'Shows recent abandoned-checkout reminder suppression activity for this campaign. Clear removes an active admin suppression without adding another outcome row.'),
@@ -6377,7 +6369,7 @@
       tbody.append(tr);
     });
     table.append(thead, tbody);
-    wrap.append(table);
+    appendRecordTable(wrap, table, 'reminders');
     container.append(wrap, status);
   }
 
@@ -6951,7 +6943,7 @@
     });
     table.append(caption, thead, tbody);
     sortAnalyticsRows(table);
-    wrap.append(table);
+    appendRecordTable(wrap, table, 'analytics');
     var actions = document.createElement('div');
     actions.className = 'admin-analytics__table-actions';
     var exportButton = document.createElement('button');
@@ -10217,7 +10209,7 @@
     });
     table.append(caption, thead, tbody);
     sortReportRows(table);
-    wrap.append(table);
+    appendRecordTable(wrap, table, 'reports');
     reportPreviewRoot.append(wrap);
   }
 
@@ -10344,7 +10336,7 @@
     });
 
     table.append(caption, thead, tbody);
-    inventoryRoot.append(table);
+    appendRecordTable(inventoryRoot, table, 'inventory');
   }
 
   async function loadInventory() {
@@ -10441,7 +10433,10 @@
   function visibleAnalyticsCsv() {
     var table = analyticsRoot?.querySelector('.admin-analytics__table');
     if (!table) return '';
-    var rows = Array.from(table.querySelectorAll('tr')).map(function(row) {
+    var limit = Number(table.dataset.rowLimit) || Infinity;
+    var rows = Array.from(table.querySelectorAll('tr')).filter(function(row) {
+      return row.parentElement === table.tHead || row.sectionRowIndex < limit;
+    }).map(function(row) {
       return Array.from(row.querySelectorAll('th, td')).map(function(cell) {
         return csvCell(cell.dataset.exportLabel || cell.textContent);
       }).join(',');
@@ -10550,12 +10545,51 @@
     });
   }
 
+  function tableRowLimit(key) {
+    var saved = adminDashboardState.tableRows?.[key];
+    return tableRowChoices.includes(saved) ? saved : '25';
+  }
+
+  function tableRowControl(key, onChange) {
+    var group = document.createElement('div');
+    group.className = 'admin-table-rows';
+    group.dataset.tableRows = key;
+    group.setAttribute('role', 'group');
+    var label = document.createElement('span');
+    label.id = 'admin-row-label-' + key;
+    label.textContent = t('report_rows', 'Rows');
+    group.setAttribute('aria-labelledby', label.id);
+    group.append(label);
+    tableRowChoices.forEach(function(value) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn--secondary btn--small';
+      button.textContent = value === 'all' ? t('table_rows_all', 'All') : value;
+      button.setAttribute('aria-pressed', String(tableRowLimit(key) === value));
+      button.addEventListener('click', function() {
+        if (tableRowLimit(key) === value) return;
+        writeAdminDashboardState({ tableRows: Object.assign({}, adminDashboardState.tableRows, { [key]: value }) });
+        group.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        onChange(value);
+      });
+      group.append(button);
+    });
+    return group;
+  }
+
+  function appendRecordTable(container, table, key) {
+    table.dataset.rowLimit = tableRowLimit(key);
+    container.append(tableRowControl(key, function(value) { table.dataset.rowLimit = value; }), table);
+  }
+
   function supporterQueryParams(cursor) {
     var params = new URLSearchParams();
     params.set('campaignSlug', supporterCampaign?.value || '');
     params.set('status', supporterStatus?.value || 'all');
     params.set('fulfillment', supporterFulfillment?.value || 'all');
-    params.set('limit', '25');
+    var limit = tableRowLimit('supporters');
+    params.set('limit', limit === 'all' ? '100' : limit);
     if (cursor) params.set('cursor', String(cursor));
     var query = String(supporterQuery?.value || '').trim();
     if (query) params.set('q', query);
@@ -10624,24 +10658,39 @@
   }
 
   async function loadSupporters(options) {
+    if (supporterRequest) supporterRequest.abort();
+    var controller = new AbortController();
+    supporterRequest = controller;
+    var append = options?.append === true;
+    var cursor = append ? supporterNextCursor : 0;
+    if (supportersNext) supportersNext.hidden = true;
+    if (!append && supportersRoot) supportersRoot.replaceChildren();
     if (!currentCampaigns.length) {
-      if (supportersRoot) supportersRoot.replaceChildren();
-      if (supportersNext) supportersNext.hidden = true;
-      setText(supportersStatus, currentCampaigns.length ? '' : t('no_campaigns', 'No campaigns are available for this admin account.'));
+      setText(supportersStatus, t('no_campaigns', 'No campaigns are available for this admin account.'));
       return;
     }
 
-    var append = options?.append === true;
-    var cursor = append ? supporterNextCursor : 0;
+    var all = tableRowLimit('supporters') === 'all';
+    var rows = [];
+    var params = supporterQueryParams(cursor);
     setText(supportersStatus, t('loading_supporters', 'Loading supporters...'));
     try {
-      var data = await requestJson('/admin/supporters?' + supporterQueryParams(cursor).toString(), { method: 'GET' });
-      supporterCursor = data?.page?.cursor || 0;
+      do {
+        var data = await requestJson('/admin/supporters?' + params.toString(), { method: 'GET', signal: controller.signal });
+        if (controller.signal.aborted) return;
+        var next = data?.page?.nextCursor ?? null;
+        if (next !== null && !(Number(next) > Number(cursor))) throw new Error('Invalid supporter cursor');
+        if (all) rows.push(...(data.supporters || []));
+        cursor = next;
+        if (cursor !== null) params.set('cursor', String(cursor));
+      } while (all && cursor !== null);
+      if (all) data.supporters = rows;
       renderSupportersPage(data, append);
       setText(supportersStatus, '');
     } catch (error) {
+      if (controller.signal.aborted) return;
       logger.error('Failed to load supporters', error);
-      if (supportersNext) supportersNext.hidden = true;
+      if (supportersNext) supportersNext.hidden = !append;
       setText(supportersStatus, error?.data?.code === 'campaign_index_required'
         ? t('supporters_index_required', 'This campaign needs its pledge index rebuilt before supporter browsing.')
         : t('load_supporters_failed', 'Unable to load supporters.'));
@@ -11094,10 +11143,17 @@
     campaignPreviewPublishButton.addEventListener('click', openCampaignPreviewPublishDialog);
   }
 
+  campaignSelects.forEach(function(target) {
+    if (target.key && target.select) rememberCampaignFilter(target.key, target.select);
+  });
+
+  document.getElementById('admin-supporters-row-control')?.append(
+    tableRowControl('supporters', loadSupportersForCurrentFilters)
+  );
+
   function loadSupportersForCurrentFilters() {
     if (supporterFilterTimer) window.clearTimeout(supporterFilterTimer);
     supporterFilterTimer = 0;
-    supporterCursor = 0;
     supporterNextCursor = null;
     loadSupporters({ append: false });
   }

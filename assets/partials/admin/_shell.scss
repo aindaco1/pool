@@ -46,6 +46,29 @@ $admin-section-gap: clamp(16px, 2vw, 24px);
   }
 }
 
+.admin-table-rows {
+  @include admin-action-row(4px);
+  align-items: center;
+  margin-block: 8px;
+
+  span {
+    @include admin-label;
+    margin-inline-end: 4px;
+  }
+
+  [aria-pressed="true"] {
+    border-color: currentColor;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+
+@each $limit in (25, 50, 100) {
+  table[data-row-limit="#{$limit}"] > tbody > tr:nth-child(n + #{$limit + 1}) {
+    display: none;
+  }
+}
+
 .admin-dashboard {
   background: $surface--page;
   min-height: 70vh;

@@ -14,6 +14,7 @@
 ### Dashboard and reporting
 
 - The Worker reuses verified published campaign metadata, limits concurrent campaign reads, and reuses the admin user list when loading Settings. Changed or unpublished sources still load from GitHub.
+- Dashboard campaign filters survive refreshes and return visits, including All campaigns. Each record table remembers its 25, 50, 100, or All row selection. Supporters can load all matching pages in one action.
 
 - Daily pledge summaries, report previews, and CSV exports show Stripe fees and the campaign amount after fees. Actual and estimated fees are labeled and each pledge’s fee is counted once across its ledger history.
 - Analytics groups pledge counts and amounts by saved campaign channel (UTM medium), including an untagged group. Marketing links use the shared QR renderer.

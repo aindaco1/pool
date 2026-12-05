@@ -20761,9 +20761,11 @@ async function handleAdminAudit(request, env) {
   if (!built.ok) return privateJsonResponse({ error: built.error }, built.status || 503, env);
   const filters = adminAuditFiltersFromRequest(request);
   const url = new URL(request.url);
-  const requestedLimit = Number.parseInt(String(url.searchParams.get('limit') || '100'), 10);
-  const limit = Math.max(1, Math.min(250, Number.isFinite(requestedLimit) ? requestedLimit : 100));
   const filtered = filterAdminAuditRows(built.rows, filters);
+  const requested = url.searchParams.get('limit');
+  const requestedLimit = Number.parseInt(requested, 10);
+  const limit = requested === 'all' ? filtered.length
+    : Math.max(1, Math.min(250, Number.isFinite(requestedLimit) ? requestedLimit : 100));
   return privateJsonResponse({
     rows: filtered.slice(0, limit).map(publicAdminAuditRow),
     page: { ...built.page, matched: filtered.length, returned: Math.min(filtered.length, limit), limit },

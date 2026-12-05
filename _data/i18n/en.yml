@@ -1065,6 +1065,7 @@ admin:
   download_report_failed: "Unable to download the CSV."
   report_index_required: "This campaign needs its pledge index rebuilt before report previews."
   load_report_preview_failed: "Unable to load the report preview."
+  table_rows_all: "All"
   report_rows: "Rows"
   report_row_count: "%{count} rows"
   report_empty: "No report rows are available for this preview."

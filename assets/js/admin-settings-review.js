@@ -23,7 +23,7 @@
           : parsed.toLocaleString(lang || 'en');
       }
 
-      function createReviewTable(captionText, headers) {
+      function createReviewTable(key, captionText, headers) {
         var wrap = document.createElement('div');
         wrap.className = 'admin-settings-review__table-wrap';
         var table = document.createElement('table');
@@ -37,7 +37,8 @@
         thead.append(headerRow);
         var body = document.createElement('tbody');
         table.append(caption, thead, body);
-        wrap.append(table);
+        if (key) context.appendRecordTable(wrap, table, key);
+        else wrap.append(table);
         return { wrap: wrap, body: body, headers: headers };
       }
 
@@ -82,7 +83,7 @@
           emptyActive.textContent = t('admin_sessions_none_active', 'No active sessions.');
           results.append(emptyActive);
         } else {
-          var activeTable = createReviewTable(t('admin_sessions_active_caption', 'Active administrator sessions'), [
+          var activeTable = createReviewTable('sessions', t('admin_sessions_active_caption', 'Active administrator sessions'), [
             t('admin_sessions_admin', 'Admin'),
             t('admin_sessions_client', 'Client'),
             t('admin_sessions_started', 'Started'),
@@ -146,14 +147,14 @@
           results.append(emptyRecent);
           return;
         }
-        var recentTable = createReviewTable(t('admin_sessions_recent_caption', 'Recent administrator logins'), [
+        var recentTable = createReviewTable('logins', t('admin_sessions_recent_caption', 'Recent administrator logins'), [
           t('admin_sessions_admin', 'Admin'),
           t('admin_sessions_client', 'Client'),
           t('admin_sessions_network_id', 'Network ID'),
           t('admin_sessions_started', 'Started'),
           t('admin_sessions_state', 'State')
         ]);
-        recent.slice(0, 100).forEach(function(session) {
+        recent.forEach(function(session) {
           var row = document.createElement('tr');
           appendCells(recentTable, row, [
             session.email || t('admin_value_unknown', 'Unknown'),
@@ -372,7 +373,7 @@
           results.append(empty);
           return;
         }
-        var auditTable = createReviewTable(t('admin_audit_caption', 'Administrator audit events'), [
+        var auditTable = createReviewTable(null, t('admin_audit_caption', 'Administrator audit events'), [
           t('admin_audit_time', 'Time'), t('admin_audit_action', 'Action'), t('admin_audit_admin', 'Admin'),
           t('admin_audit_target', 'Target'), t('admin_audit_status', 'Status / changes')
         ]);
@@ -399,16 +400,25 @@
         results.append(auditTable.wrap);
       }
 
+      var auditRequest;
+
       async function loadAuditReview(root) {
         if (!(root instanceof HTMLElement)) return;
         var status = root.querySelector('[data-admin-audit-status]');
+        if (auditRequest) auditRequest.abort();
+        var controller = new AbortController();
+        auditRequest = controller;
         setText(status, t('admin_audit_loading', 'Loading audit events...'));
         try {
-          var query = auditQuery(root);
-          renderAuditRows(root, await requestJson('/admin/audit' + (query ? '?' + query : ''), { method: 'GET' }));
+          var query = new URLSearchParams(auditQuery(root));
+          query.set('limit', context.tableRowLimit('audit'));
+          var data = await requestJson('/admin/audit?' + query, { method: 'GET', signal: controller.signal });
+          if (controller.signal.aborted) return;
+          renderAuditRows(root, data);
           setText(status, '');
           root.dataset.adminAuditState = 'loaded';
         } catch (error) {
+          if (controller.signal.aborted) return;
           logger.error('Failed to load audit events', error);
           setText(status, t('admin_audit_load_failed', 'Unable to load audit events.'));
           root.dataset.adminAuditState = 'failed';
@@ -476,6 +486,8 @@
                 option.textContent = campaignName(slug);
                 control.append(option);
               });
+              context.restoreCampaignFilter('audit', control);
+              context.rememberCampaignFilter('audit', control);
             }
           } else {
             control = document.createElement('input');
@@ -515,7 +527,8 @@
         var results = document.createElement('div');
         results.className = 'admin-audit-review__results';
         results.dataset.adminAuditResults = 'true';
-        root.append(form, actions, status, results);
+        var rowControl = context.tableRowControl('audit', function() { loadAuditReview(root); });
+        root.append(form, actions, rowControl, status, results);
         return root;
       }
 
