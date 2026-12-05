@@ -357,8 +357,8 @@ async function fetchAllLiveStats(options = {}) {
 }
 
 function updateProgressBar(wrap, stats) {
-  const goal = parseInt(wrap.dataset.goal) || 0;
-  const maxThreshold = parseInt(wrap.dataset.maxThreshold) || goal;
+  const goal = Number(wrap.dataset.goal) || 0;
+  const maxThreshold = Number(wrap.dataset.maxThreshold) || goal;
   const pledged = stats.pledgedAmount || 0;
   const pledgedDollars = pledged / 100;
   
@@ -391,8 +391,13 @@ function updateProgressBar(wrap, stats) {
 
   // Update the pledged amount text
   const pledgedEl = wrap.querySelector('[data-live-pledged]');
+  const stretchSection = wrap.querySelector('[data-stretch-section]');
   if (pledgedEl) {
-    pledgedEl.textContent = formatMoney(pledgedDollars);
+    pledgedEl.textContent = stretchSection
+      ? pledgedDollars.toLocaleString(document.documentElement.lang || 'en', {
+          style: 'currency', currency: 'USD', minimumFractionDigits: 0, maximumFractionDigits: 2
+        })
+      : formatMoney(pledgedDollars);
   }
 
   // Update milestone markers
@@ -403,13 +408,24 @@ function updateProgressBar(wrap, stats) {
   updateMarkerState(wrap, '.progress-marker--milestone:nth-of-type(2)', pledgedDollars >= twoThirds);
   updateMarkerState(wrap, '.progress-marker--goal', pledgedDollars >= goal);
 
-  // Update stretch goal markers
-  wrap.querySelectorAll('.progress-marker--stretch').forEach(marker => {
-    const threshold = parseInt(marker.dataset.threshold) || 0;
-    if (pledgedDollars >= threshold) {
-      marker.classList.add('progress-marker--achieved');
-    }
+  // The template emits one detail row per public marker, in campaign order.
+  const stretchRows = stretchSection?.querySelectorAll('li') || [];
+  let anyRevealed = false;
+  wrap.querySelectorAll('.progress-marker--stretch').forEach((marker, index) => {
+    const reached = pledgedDollars >= Number(marker.dataset.threshold);
+    marker.classList.toggle('progress-marker--achieved', reached);
+
+    const row = stretchRows[index];
+    if (!row) return;
+    const revealed = pledgedDollars >= Number(marker.dataset.revealAt);
+    marker.classList.toggle('progress-marker--locked', !revealed);
+    marker.querySelector('.progress-marker__desc').textContent = revealed
+      ? row.querySelector('[data-stretch-title]').textContent : '???';
+    row.hidden = !revealed;
+    row.querySelector('[data-stretch-funded]').hidden = !reached;
+    anyRevealed ||= revealed;
   });
+  if (stretchSection) stretchSection.hidden = !anyRevealed;
 
   // Update support items if present
   if (stats.supportItems) {

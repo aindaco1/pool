@@ -95,6 +95,8 @@ support_items:
   funded: "Financiado"
 
 progress_markers:
+  stretch_goals: "Metas adicionales"
+  reached: "Alcanzada"
   goal: "¡Meta!"
   final: "Final"
   starts: "Empieza %{date}"
