@@ -49,6 +49,7 @@ $admin-section-gap: clamp(16px, 2vw, 24px);
 .admin-table-rows {
   @include admin-action-row(4px);
   align-items: center;
+  justify-content: flex-end;
   margin-block: 8px;
 
   span {

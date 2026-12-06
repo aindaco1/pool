@@ -610,7 +610,7 @@ describe('admin dashboard foundation', () => {
     expect(adminScss).toContain('.admin-settings__label h3');
     expect(adminScript).toContain("card.className = 'admin-stat-card ' + baseClass;");
     expect(adminScript).toContain("metrics.className = 'admin-stat-grid admin-marketing__summary';");
-    expect(adminScript).toContain("summary.className = 'admin-analytics__summary admin-section-panel';");
+    expect(layout).toContain('id="admin-analytics-summary" class="admin-analytics__summary admin-section-panel"');
     expect(adminScript).toContain("heading.className = 'admin-card-heading admin-analytics__breakdown-title';");
     expect(adminScript).toContain("labelInfo.row.classList.add('admin-card-heading');");
     expect(adminScript).toContain("input.id = row.inputId || row.id || 'admin-email-list-' + String(collectionFieldIdCounter++);");

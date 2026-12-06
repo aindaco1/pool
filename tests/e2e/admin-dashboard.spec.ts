@@ -2348,6 +2348,18 @@ test.describe('Admin Dashboard', () => {
           await expect(panel.locator('tbody tr')).toHaveCount(records.length);
         }
         await expect(feedback).toBeEmpty();
+        await expect(rows).toBeVisible();
+        const rightInset = await rows.evaluate(el => (
+          el.getBoundingClientRect().right - el.lastElementChild!.getBoundingClientRect().right
+        ));
+        expect(Math.abs(rightInset)).toBeLessThanOrEqual(1);
+        if (tab === 'Analytics') {
+          const summary = panel.locator('#admin-analytics-summary');
+          const table = panel.getByRole('table', { name: 'Campaign analytics' });
+          const { top, bottom } = await rows.evaluate(el => el.getBoundingClientRect().toJSON());
+          expect(top).toBeGreaterThanOrEqual(await summary.evaluate(el => el.getBoundingClientRect().bottom));
+          expect(bottom).toBeLessThanOrEqual(await table.evaluate(el => el.getBoundingClientRect().top));
+        }
         await filter.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 40));
         const top = (element: Element) => Math.round(element.getBoundingClientRect().top + window.scrollY);
         const viewportTop = (element: Element) => Math.round(element.getBoundingClientRect().top);
@@ -2374,6 +2386,12 @@ test.describe('Admin Dashboard', () => {
           resume();
         }
         await expect(feedback).toBeEmpty();
+        if (tab === 'Analytics') {
+          await expect(rows).toBeHidden();
+          await expect(panel.getByRole('table')).toHaveCount(0);
+          await filter.selectOption('');
+          await expect(rows).toBeVisible();
+        }
         expect(await rows.evaluate(top)).toBe(rowsTop);
       }
     });

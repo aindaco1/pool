@@ -96,6 +96,7 @@
   var analyticsCampaign = document.getElementById('admin-analytics-campaign');
   var analyticsStatus = document.getElementById('admin-analytics-status');
   var analyticsRoot = document.getElementById('admin-analytics-results');
+  var analyticsRequestId = 0;
   var analyticsSort = { index: -1, direction: 'asc' };
   var contentCampaign = document.getElementById('admin-content-campaign');
   var campaignCreateButton = document.getElementById('admin-campaign-create');
@@ -6848,14 +6849,14 @@
 
   function renderAnalytics(data) {
     if (!analyticsRoot) return;
-    analyticsRoot.replaceChildren();
     var totals = data?.totals || {};
     var platformRevenue = analyticsPlatformRevenue(totals);
     var averagePledge = Number(totals.pledgeCount || 0) > 0
       ? Number(totals.pledgedAmount || 0) / Number(totals.pledgeCount || 1)
       : 0;
-    var summary = document.createElement('section');
-    summary.className = 'admin-analytics__summary admin-section-panel';
+    var summary = document.getElementById('admin-analytics-summary');
+    summary.replaceChildren();
+    summary.hidden = false;
     var metrics = document.createElement('div');
     metrics.className = 'admin-analytics__metrics';
     metrics.append(
@@ -6901,21 +6902,18 @@
       renderAnalyticsBreakdown(t('analytics_fulfillment_breakdown', 'Fulfillment type'), analyticsFulfillmentBreakdown(totals), 'fulfillment')
     );
     summary.append(breakdowns);
-    analyticsRoot.append(summary);
 
     var campaigns = Array.isArray(data?.campaigns) ? data.campaigns : [];
-    if (data?.scope !== 'portfolio') return;
-    if (!campaigns.length) return;
-    var tableSection = document.createElement('div');
-    tableSection.className = 'admin-analytics__table-section';
-    var wrap = document.createElement('div');
-    wrap.className = 'admin-analytics__table-wrap';
-    var rowCount = document.createElement('p');
-    rowCount.className = 'admin-analytics__row-count admin-app__muted';
-    rowCount.textContent = t('analytics_campaign_rows', '%{count} campaigns', {
+    var tableHeading = document.getElementById('admin-analytics-table-heading');
+    var tableResults = document.getElementById('admin-analytics-table-results');
+    tableResults.replaceChildren();
+    tableHeading.hidden = data?.scope !== 'portfolio' || !campaigns.length;
+    if (tableHeading.hidden) return;
+    tableHeading.querySelector('.admin-analytics__row-count').textContent = t('analytics_campaign_rows', '%{count} campaigns', {
       count: formatNumber(campaigns.length)
     });
-    wrap.append(rowCount);
+    var wrap = document.createElement('div');
+    wrap.className = 'admin-analytics__table-wrap';
     var table = document.createElement('table');
     table.className = 'admin-analytics__table';
     var caption = document.createElement('caption');
@@ -6978,20 +6976,22 @@
     exportButton.textContent = t('analytics_export_csv', 'Export CSV');
     exportButton.addEventListener('click', exportVisibleAnalyticsCsv);
     actions.append(exportButton);
-    tableSection.append(wrap, actions);
-    analyticsRoot.append(tableSection);
+    tableResults.append(wrap, actions);
   }
 
   async function loadAnalytics() {
     if (!analyticsRoot) return;
+    var requestId = ++analyticsRequestId;
     var params = new URLSearchParams();
     if (analyticsCampaign?.value) params.set('campaignSlug', analyticsCampaign.value);
     setLoadingText(analyticsStatus, t('analytics_loading', 'Loading analytics...'));
     try {
       var data = await requestJson('/admin/analytics' + (params.toString() ? '?' + params.toString() : ''), { method: 'GET' });
+      if (requestId !== analyticsRequestId) return;
       renderAnalytics(data);
       setText(analyticsStatus, '');
     } catch (error) {
+      if (requestId !== analyticsRequestId) return;
       logger.error('Failed to load analytics', error);
       setText(analyticsStatus, error?.data?.code === 'campaign_index_required'
         ? t('analytics_index_required', 'Campaign pledge indexes must be rebuilt before analytics can load.')

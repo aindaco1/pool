@@ -15,7 +15,7 @@
 
 - Settings checks the current GitHub file revisions and reuses matching campaign and draft files bundled with the Worker. It fetches changed files on demand. The summary batches campaign statistics reads, and both routes read the session and admin directory together. A signed-in production load took 402 ms for Settings and 495 ms for the summary.
 - Dashboard campaign filters survive refreshes and return visits, including All campaigns. Each record table remembers its 25, 50, 100, or All row selection. Daily pledge and fulfillment reports show the controls above the preview, even when empty, and remember separate selections. Supporters can load all matching pages in one action.
-- Dashboard loading messages use smaller text below the filters so the controls stay in place during a refresh.
+- Dashboard row controls align to the right. Analytics places them directly above its campaign table, below the cards. Loading messages use smaller text below the filters so the controls stay in place during a refresh.
 - Daily pledge summaries, report previews, and CSV exports show Stripe fees and the campaign amount after fees. Actual and estimated fees are labeled and each pledge’s fee is counted once across its ledger history.
 - Analytics groups pledge counts and amounts by saved campaign channel (UTM medium), including an untagged group. Marketing links use the shared QR renderer.
 - The dashboard uses the shared block editor for block controls and composition. Pool continues to own campaign media selection, drafts, previews, and publishing. Editor cleanup preserves the active binding when another editor becomes stale.
