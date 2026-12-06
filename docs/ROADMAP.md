@@ -1,8 +1,8 @@
 # Roadmap
 
-## Release verification
+## Production performance follow-up
 
-- [ ] Before publishing v1.3.0, rerun the seven-day production audit with fresh samples for dashboard summary and Settings. Each route’s worst daily p95 must be at or below 750 ms. [Release evidence](release-evidence/v1.3.0.md#seven-day-production-gate)
+- [ ] Recheck the seven-day production audit after the last pre-fix slow sample leaves the window on December 11 at 5 p.m. MST. Verify that both dashboard summary and Settings have fresh samples and a worst daily p95 at or below 750 ms. [v1.3.0 release decision](release-evidence/v1.3.0.md#seven-day-production-gate)
 
 ## Prospective Product Work
 
