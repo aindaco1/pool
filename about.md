@@ -4,7 +4,7 @@ title: What Is This?
 lang: en
 translation_key: about
 description: Learn how The Pool handles all-or-nothing pledges, physical rewards, supporter access, privacy, and independent creative campaigns.
-last_modified_at: 2026-11-19
+last_modified_at: 2026-12-05
 ---
 {% assign operator_name = site.platform.company_name | default: site.author %}
 {% assign support_email = site.platform.support_email %}
@@ -36,6 +36,8 @@ Campaign diary, milestone, and announcement emails also include a campaign unsub
 ## Where the money goes
 
 Reward tiers, direct campaign support, custom campaign amounts, and campaign add-ons count toward the campaign goal. Shipping, tax, platform add-ons, and the optional platform tip do not.
+
+Some campaigns show all their stretch goals from the start. Others reveal the next one as pledges reach each funding milestone. A stretch goal is marked reached when the current pledged total meets its own target. That status can change if pledges are reduced or canceled.
 
 The Pool does not deduct a platform commission from campaign funding. Supporters can choose an optional platform tip during checkout to help {{ operator_name }} operate the service. Stripe processing fees and other campaign expenses may still apply.
 
@@ -77,4 +79,4 @@ Questions? Email [{{ support_email }}](mailto:{{ support_email }}).
 
 ---
 
-_Last updated: November 19, 2026_
+_Last updated: December 5, 2026_
