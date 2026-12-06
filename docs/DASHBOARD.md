@@ -63,7 +63,7 @@ The dashboard intentionally separates read-only browsing, local drafting, KV wri
 | Action | Storage / side effect |
 |--------|------------------------|
 | Dashboard summary, analytics, reports, supporters, table filtering, and content preview | Read-only; adds zero KV writes |
-| Dashboard tab/subtab restoration | Browser-local UI state only; remembers the last allowed top-level tab, Settings section, selected Campaigns campaign, and Campaigns subtab without Worker, KV, or GitHub writes |
+| Dashboard preferences | The browser remembers allowed tabs, sections, campaign selections, and table row limits across visits. Saving a preference adds zero Worker, KV, or GitHub writes. |
 | Content editor **Save draft** | Browser-local draft only |
 | Campaign **Save** | Worker validates the complete selected project and writes `_campaign_drafts/<slug>.md`; public campaign data remains unchanged |
 | Campaign **Publish** | Saves current edits, then promotes the saved authoring fields to `_campaigns/<slug>.md`, makes the campaign public, and triggers the normal rebuild/deploy path |
@@ -102,7 +102,7 @@ Reports, Analytics, Supporters, Marketing, and the Settings audit log each remem
 
 Record tables start at **25** rows. The **Rows** buttons above each table select **25**, **50**, **100**, or **All** and remember that table’s setting. In Supporters, **Load more** adds the next batch at the selected size. **All** follows the matching supporter pages automatically. Reports and Analytics sort the whole result before applying the display limit. The report CSV includes the full report. The Analytics and Supporters CSV buttons export the displayed rows. The audit log applies the selected size within its existing search window.
 
-The row buttons align with the right edge of each table. In Analytics they sit below the summary cards and appear only when there is a campaign table. Loading messages appear in small text beneath the filters and row controls.
+The row buttons align with the right edge of each table. Loading messages appear in small text beneath the filters and row controls. When a long report or supporter list refreshes, the filters stay at the same scroll position.
 
 ## Settings
 
@@ -673,6 +673,8 @@ Analytics is derived from existing pledge indexes and campaign summaries. It doe
 Top campaign channels groups pledge records by their saved UTM medium. Counts and amounts follow the existing pledge breakdown, including cancelled records. Untagged means the pledge has no recorded medium.
 
 The dashboard shows cards for pledge totals, revenue categories, net revenue after allocated processor fees, tax, shipping, Stripe fees, pledge status, supporters, average pledge, campaign add-ons, referral attribution, UTM source/medium/campaign/content, fulfillment type, language, and other pledge-derived breakdowns. Money values display exact cents.
+
+Choose **All campaigns** to see the campaign comparison table below the summary cards. Its **Rows** buttons sit directly above the table. Selecting an individual campaign shows its cards and hides the table and its controls.
 
 If a campaign is missing its `campaign-pledges:<slug>` projection, Analytics stays read-only, returns a zeroed campaign row, and shows a non-blocking missing-index notice instead of listing pledge truth or failing the Marketing tab.
 

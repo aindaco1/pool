@@ -2,7 +2,8 @@
 
 ## Release verification
 
-- [ ] Verify that the seven-day production p95 for dashboard summary and Settings falls within the 750 ms budget before publishing v1.3.0. [Release evidence](release-evidence/v1.3.0.md)
+- [ ] Before publishing v1.3.0, rerun the seven-day production audit with fresh samples for dashboard summary and Settings. Each route’s worst daily p95 must be at or below 750 ms. [Release evidence](release-evidence/v1.3.0.md#seven-day-production-gate)
+- [ ] Verify that the live Stripe webhook is enabled for Pool’s required events and record the result in the [v1.3.0 release evidence](release-evidence/v1.3.0.md#release-checks).
 
 ## Prospective Product Work
 
