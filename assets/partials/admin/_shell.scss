@@ -176,6 +176,10 @@ body.campaign-preview-render {
   line-height: 1.4;
 }
 
+.admin-dashboard__status:has(> .admin-loading-message) + :empty {
+  min-block-size: var(--admin-loading-space, 0);
+}
+
 .admin-dashboard__status[data-admin-prominent-status="true"] {
   @include admin-surface(12px 14px);
   align-items: center;

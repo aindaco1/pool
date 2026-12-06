@@ -2338,11 +2338,22 @@ test.describe('Admin Dashboard', () => {
         const rows = panel.getByRole('group', { name: 'Rows' });
         const filter = page.locator(campaign);
         const feedback = page.locator(status);
+        const pattern = `${WORKER_BASE}${endpoint}?**`;
+        if (tab === 'Reports') {
+          const records = Array.from({ length: 150 }, (_, index) => [String(index)]);
+          await page.route(pattern, route => route.fulfill({ headers: JSON_HEADERS, json: {
+            rowCount: records.length, header: ['Order'], rows: records
+          } }));
+          await page.locator('#admin-report-type').selectOption('fulfillment');
+          await expect(panel.locator('tbody tr')).toHaveCount(records.length);
+        }
         await expect(feedback).toBeEmpty();
+        await filter.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 40));
         const top = (element: Element) => Math.round(element.getBoundingClientRect().top + window.scrollY);
+        const viewportTop = (element: Element) => Math.round(element.getBoundingClientRect().top);
         const filterTop = await filter.evaluate(top);
         const rowsTop = await rows.evaluate(top);
-        const pattern = `${WORKER_BASE}${endpoint}?**`;
+        const filterViewportTop = await filter.evaluate(viewportTop);
         let resume!: () => void;
         const pending = new Promise<void>(resolve => { resume = resolve; });
         await page.route(pattern, async route => { await pending; await route.fallback(); }, { times: 1 });
@@ -2351,6 +2362,7 @@ test.describe('Admin Dashboard', () => {
           const message = feedback.locator('.admin-loading-message');
           await expect(message).toBeVisible();
           expect(await filter.evaluate(top)).toBe(filterTop);
+          expect(await filter.evaluate(viewportTop)).toBe(filterViewportTop);
           expect(await rows.evaluate(top)).toBe(rowsTop);
           expect(await message.evaluate(top)).toBeGreaterThanOrEqual(
             await rows.evaluate(el => Math.round(el.getBoundingClientRect().bottom + window.scrollY))

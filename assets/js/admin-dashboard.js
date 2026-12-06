@@ -359,6 +359,13 @@
     node.append(message);
   }
 
+  function clearResultsForLoad(root) {
+    if (!root?.childElementCount) return;
+    // Keep a scrolled filter in view while replacing a long table.
+    root.style.setProperty('--admin-loading-space', Math.min(root.clientHeight, window.innerHeight) + 'px');
+    root.replaceChildren();
+  }
+
   function setProminentStatus(node, value) {
     setStatusText(node, value, { prominent: true });
   }
@@ -10252,7 +10259,7 @@
 
   async function loadReportPreview() {
     var requestId = ++reportPreviewRequestId;
-    reportPreviewRoot?.replaceChildren();
+    clearResultsForLoad(reportPreviewRoot);
     if (!currentCampaigns.length) {
       setText(reportStatus, t('no_campaigns', 'No campaigns are available for this admin account.'));
       return;
@@ -10704,7 +10711,7 @@
     var append = options?.append === true;
     var cursor = append ? supporterNextCursor : 0;
     if (supportersNext) supportersNext.hidden = true;
-    if (!append && supportersRoot) supportersRoot.replaceChildren();
+    if (!append) clearResultsForLoad(supportersRoot);
     if (!currentCampaigns.length) {
       setText(supportersStatus, t('no_campaigns', 'No campaigns are available for this admin account.'));
       return;
