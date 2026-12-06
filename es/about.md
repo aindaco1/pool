@@ -5,7 +5,7 @@ lang: es
 translation_key: about
 permalink: /es/about/
 description: Conoce cómo The Pool gestiona aportes de todo o nada, recompensas físicas, acceso de patrocinadores, privacidad y campañas creativas independientes.
-last_modified_at: 2026-11-19
+last_modified_at: 2026-12-05
 ---
 {% assign operator_name = site.platform.company_name | default: site.author %}
 {% assign support_email = site.platform.support_email %}
@@ -37,6 +37,8 @@ Los correos de diario, hitos y anuncios de campaña también incluyen una opció
 ## A dónde va el dinero
 
 Los niveles de recompensa, el apoyo directo a la campaña, los montos personalizados para la campaña y sus complementos cuentan para la meta. El envío, los impuestos, los complementos de plataforma y la propina opcional para la plataforma no cuentan.
+
+Algunas campañas muestran todas sus metas ampliadas desde el principio. Otras revelan la siguiente cada vez que los aportes alcanzan un nuevo hito de financiación. Una meta ampliada se marca como alcanzada cuando el total de los aportes llega al monto fijado para esa meta. Ese estado puede cambiar si se reducen o se cancelan aportes.
 
 The Pool no descuenta una comisión de plataforma de los fondos de la campaña. Durante el proceso de pago, cada patrocinador puede elegir una propina opcional para ayudar a {{ operator_name }} a operar el servicio. Aun así, pueden aplicarse las comisiones de procesamiento de Stripe y otros gastos de la campaña.
 
@@ -78,4 +80,4 @@ El sitio público, el Worker de Cloudflare, la automatización, la localización
 
 ---
 
-_Última actualización: 19 de noviembre de 2026_
+_Última actualización: 5 de diciembre de 2026_
