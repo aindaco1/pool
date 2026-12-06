@@ -100,6 +100,8 @@ On reload, the dashboard restores the last allowed top-level tab from browser-lo
 
 Reports, Analytics, Supporters, Marketing, and the Settings audit log each remember their campaign in this browser. Filters that offer **All** also remember that choice. A saved campaign must still be in the signed-in admin’s campaign list.
 
+### Table headers and row counts
+
 Record tables start at **25** rows. The **Rows** buttons above each table select **25**, **50**, **100**, or **All** and remember that table’s setting. **Load more** appears below the table when more matching rows are available. It adds another batch at the selected size. A refresh starts again at the saved size. **All** shows every matching row in the result, following the remaining pages automatically in Supporters.
 
 Reports and Analytics sort the full result before displaying the selected rows. The report CSV includes the full report. The Analytics and Supporters CSV buttons export the displayed rows, including any added with **Load more**. The audit log pages through matching events within its existing search window.
@@ -491,7 +493,7 @@ Supported report types:
 - daily pledge report
 - fulfillment report
 
-The **Rows** buttons sit below the campaign and report-type filters. Each report remembers its own choice of **25**, **50**, **100**, or **All**, including when the preview is empty. **Download CSV** includes every matching row.
+Below the campaign and report-type filters, each preview shows its matching row count alongside **Rows**. Pledge and fulfillment reports remember their sizes separately. An empty preview shows **0 rows** and keeps the size controls available. **Download CSV** includes every matching row at any preview size. [Table headers and row counts](#table-headers-and-row-counts)
 
 The browser report UI is download-oriented. It does not need manual email-send or mark-as-sent controls.
 

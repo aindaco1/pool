@@ -2,9 +2,13 @@
 
 ## Unreleased
 
-- Dashboard tables pair the matching count with the **Rows** selector in one header. Both report previews and the other record tables show the visible range and offer **Load more** when another batch is available. Expanding a table keeps its saved row count for the next visit.
-
 ## 1.3.0 — 2026-12-05
+
+### Dashboard update after the original tag
+
+The matching count and **Rows** selector share one header across the dashboard, including the pledge and fulfillment report previews. With 40 matches, the default view shows **1–25 of 40 rows**. **Load more** adds the next batch at the selected size. Once all matches are visible, the header shows **40 rows**. Each table keeps its saved size for the next visit.
+
+The original v1.3.0 source archive identifies commit `179449f`. The revised release notes also cover the dashboard update. [Dashboard update in PR #141](https://github.com/aindaco1/pool/pull/141)
 
 ### Campaigns and supporters
 
