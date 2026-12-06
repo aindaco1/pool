@@ -64,12 +64,6 @@ $admin-section-gap: clamp(16px, 2vw, 24px);
   }
 }
 
-@each $limit in (25, 50, 100) {
-  table[data-row-limit="#{$limit}"] > tbody > tr:nth-child(n + #{$limit + 1}) {
-    display: none;
-  }
-}
-
 .admin-dashboard {
   background: $surface--page;
   min-height: 70vh;

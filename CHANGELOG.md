@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Both report previews and every dashboard table with a **Rows** selector now show **Load more** when another batch is available. Expanding a table keeps its saved row count for the next visit.
+
 ## 1.3.0 — 2026-12-05
 
 ### Campaigns and supporters

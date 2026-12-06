@@ -142,6 +142,7 @@
   var selectedCampaignSettingsSlug = sanitizedAdminStateValue(adminDashboardState.campaignSlug);
   var selectedCampaignSettingsSubtabs = normalizedAdminStateMap(adminDashboardState.campaignSubtabs);
   var tableRowChoices = ['25', '50', '100', 'all'];
+  var tablePagers = new WeakMap();
   var campaignSelects = [
     { select: supporterCampaign, key: 'supporters', all: 'filter_all' },
     { select: reportCampaign, key: 'reports', all: 'filter_all' },
@@ -1619,6 +1620,7 @@
     if (!window.PoolAdminSettingsReview?.create) return null;
     adminSettingsReviewApi = window.PoolAdminSettingsReview.create({
       appendRecordTable: appendRecordTable,
+      appendTablePager: appendTablePager,
       tableRowControl: tableRowControl,
       tableRowLimit: tableRowLimit,
       rememberCampaignFilter: rememberCampaignFilter,
@@ -6771,6 +6773,7 @@
     });
     tbody.append.apply(tbody, rows);
     updateAnalyticsSortIndicators(table);
+    tablePagers.get(table)?.();
   }
 
   function appendAnalyticsHeader(row, labels) {
@@ -6966,7 +6969,6 @@
     });
     table.append(caption, thead, tbody);
     sortAnalyticsRows(table);
-    table.dataset.rowLimit = tableRowLimit('analytics');
     wrap.append(table);
     var actions = document.createElement('div');
     actions.className = 'admin-analytics__table-actions';
@@ -6975,6 +6977,7 @@
     exportButton.className = 'btn btn--secondary';
     exportButton.textContent = t('analytics_export_csv', 'Export CSV');
     exportButton.addEventListener('click', exportVisibleAnalyticsCsv);
+    appendTablePager(actions, table, 'analytics');
     actions.append(exportButton);
     tableResults.append(wrap, actions);
   }
@@ -10138,8 +10141,8 @@
   function renderPreviewRowControl(id, results, key) {
     document.getElementById(id)?.replaceChildren(
       tableRowControl(key, function(value) {
-        var table = results?.querySelector('table[data-row-limit]');
-        if (table) table.dataset.rowLimit = value;
+        var table = results?.querySelector('#admin-record-table-' + key);
+        tablePagers.get(table)?.(value);
       })
     );
   }
@@ -10182,6 +10185,7 @@
     });
     tbody.append.apply(tbody, rows);
     updateReportSortIndicators(table);
+    tablePagers.get(table)?.();
   }
 
   function appendReportHeader(row, header) {
@@ -10252,9 +10256,9 @@
     });
     table.append(caption, thead, tbody);
     sortReportRows(table);
-    table.dataset.rowLimit = tableRowLimit(reportTableKey());
     wrap.append(table);
     reportPreviewRoot.append(wrap);
+    appendTablePager(reportPreviewRoot, table, reportTableKey());
   }
 
   async function loadReportPreview() {
@@ -10480,9 +10484,8 @@
   function visibleAnalyticsCsv() {
     var table = analyticsRoot?.querySelector('.admin-analytics__table');
     if (!table) return '';
-    var limit = Number(table.dataset.rowLimit) || Infinity;
     var rows = Array.from(table.querySelectorAll('tr')).filter(function(row) {
-      return row.parentElement === table.tHead || row.sectionRowIndex < limit;
+      return !row.hidden;
     }).map(function(row) {
       return Array.from(row.querySelectorAll('th, td')).map(function(cell) {
         return csvCell(cell.dataset.exportLabel || cell.textContent);
@@ -10625,9 +10628,36 @@
     return group;
   }
 
+  function appendTablePager(container, table, key, options = {}) {
+    var rows = table.tBodies[0].rows;
+    var total = options.total ?? rows.length;
+    var limit = options.limit ?? tableRowLimit(key);
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn btn--secondary btn--small';
+    more.textContent = t('load_more', 'Load more');
+    table.id = 'admin-record-table-' + key;
+    more.setAttribute('aria-controls', table.id);
+
+    function render(value = limit) {
+      limit = value;
+      var visible = Number(value) || Infinity;
+      Array.from(rows).forEach(function(row, index) { row.hidden = index >= visible; });
+      more.hidden = visible >= total;
+    }
+    more.addEventListener('click', function() {
+      var next = Number(limit) + Number(tableRowLimit(key));
+      if (next > rows.length && rows.length < total) options.loadRemaining(next);
+      else render(next);
+    });
+    tablePagers.set(table, render);
+    container.append(more);
+    render();
+  }
+
   function appendRecordTable(container, table, key) {
-    table.dataset.rowLimit = tableRowLimit(key);
-    container.append(tableRowControl(key, function(value) { table.dataset.rowLimit = value; }), table);
+    container.append(tableRowControl(key, function(value) { tablePagers.get(table)(value); }), table);
+    appendTablePager(container, table, key);
   }
 
   function supporterQueryParams(cursor) {
