@@ -7244,6 +7244,54 @@ Preserved Markdown body.
     return { env, session, files, source, writes, request, save, fail: () => { failWrites = true; } };
   }
 
+  it('uses exact listed blobs and still reads a draft changed since Worker deployment', async () => {
+    const w = await workspace();
+    const { installAdminSourceBlobs } = await import('../../worker/src/admin-source-blobs.js');
+    const livePath = '_campaigns/hand-relations.md';
+    const draftPath = '_campaign_drafts/hand-relations.md';
+    const liveSha = 'a'.repeat(40);
+    const bundledSha = 'b'.repeat(40);
+    const draft = w.source.replace('Original story', 'Saved draft story');
+    w.files.set(livePath, { sha: liveSha, content: w.source });
+    w.files.set(draftPath, { sha: bundledSha, content: draft });
+    installAdminSourceBlobs({ [liveSha]: w.source, [bundledSha]: draft });
+    const previous = global.fetch;
+    const calls: string[] = [];
+    global.fetch = vi.fn(async (input, init) => {
+      const path = new URL(String(input)).pathname.split('/contents/')[1];
+      if (path) calls.push(path);
+      if (path === '_campaigns' || path === '_campaign_drafts') {
+        return jsonResponse([...w.files].filter(([file]) => file.startsWith(path + '/')).map(([file, data]) => ({
+          name: file.split('/').pop(), path: file, sha: data.sha, type: 'file'
+        })));
+      }
+      return previous(input, init);
+    }) as typeof fetch;
+    try {
+      const load = () => w.request(undefined, '/admin/settings?working=true&');
+      const initial = await load();
+      expect(initial.status).toBe(200);
+      expect(initial.body.campaigns[0].workingCopy.baseRevision).toBe('draft:' + bundledSha);
+      expect(initial.headers.get('Server-Timing')).toMatch(/auth;dur=\d+, catalog;dur=\d+, sources;dur=\d+, sections;dur=\d+/);
+      expect(initial.headers.get('Cache-Control')).toContain('no-store');
+      expect(calls.sort()).toEqual(['_campaign_drafts', '_campaigns']);
+      w.files.set(draftPath, { sha: 'c'.repeat(40), content: draft.replace('Saved draft story', 'New draft text') });
+      calls.length = 0;
+      const edited = await load();
+      expect(edited.status).toBe(200);
+      expect(edited.body.campaigns[0].workingCopy.baseRevision).toBe('draft:' + 'c'.repeat(40));
+      expect(calls).toContain(draftPath);
+      expect(calls).not.toContain(livePath);
+      w.files.delete(draftPath);
+      calls.length = 0;
+      const removed = await load();
+      expect(removed.body.campaigns[0].workingCopy).toMatchObject({ hasWorkingCopy: false, baseRevision: 'live:' + liveSha });
+      expect(calls).not.toContain(draftPath);
+    } finally {
+      installAdminSourceBlobs({});
+    }
+  });
+
   it('preserves wrapped tier descriptions and later fields when publishing an italic-only Diary edit', async () => {
     const w = await workspace();
     const tiers = `tiers:
