@@ -352,10 +352,7 @@
     padding: 16px 20px;
     background: $surface--subtle;
     border-top: 1px solid $border--default;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 16px;
+    @include cluster-between(16px);
 
     @include xsm {
       flex-direction: column;
@@ -544,9 +541,7 @@
 }
 
 .confirm-totals {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  @include stack(4px);
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid $border--default;
@@ -593,9 +588,7 @@
 }
 
 .modify-tiers {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  @include stack(12px);
   margin-bottom: 16px;
 }
 
@@ -851,10 +844,7 @@
   }
   
   .support-option-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
+    @include cluster-between(12px);
     @include surface-card(16px);
     transition: all 0.2s;
     overflow: hidden;

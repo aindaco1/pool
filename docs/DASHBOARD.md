@@ -34,7 +34,7 @@ Super-admin operator APIs also provide session and audit review:
 
 - `GET /admin/sessions` lists active and recent sessions with browser/OS/device classes and a keyed network fingerprint; it never stores a full IP address, full user agent, or precise location.
 - `POST /admin/sessions/revoke` requires same-origin CSRF protection and revokes one exact session ID while recording an audit event.
-- `GET /admin/audit` searches by action, exact admin email, campaign, date, or bounded free-text query.
+- `GET /admin/audit` searches by action, exact admin email, campaign, date, or bounded free-text query. The optional `limit=all` returns all matches within the indexed search window.
 - `GET /admin/audit.csv` exports the same filtered event set and prefixes spreadsheet formula-leading values.
 
 Turnstile JavaScript is deferred until the initial `/admin/session` request proves that the sign-in panel is needed. Existing authenticated dashboard visits do not pay for the challenge runtime.
@@ -63,7 +63,7 @@ The dashboard intentionally separates read-only browsing, local drafting, KV wri
 | Action | Storage / side effect |
 |--------|------------------------|
 | Dashboard summary, analytics, reports, supporters, table filtering, and content preview | Read-only; adds zero KV writes |
-| Dashboard tab/subtab restoration | Browser-local UI state only; remembers the last allowed top-level tab, Settings section, selected Campaigns campaign, and Campaigns subtab without Worker, KV, or GitHub writes |
+| Dashboard preferences | The browser remembers allowed tabs, sections, campaign selections, and table row limits across visits. Saving a preference adds zero Worker, KV, or GitHub writes. |
 | Content editor **Save draft** | Browser-local draft only |
 | Campaign **Save** | Worker validates the complete selected project and writes `_campaign_drafts/<slug>.md`; public campaign data remains unchanged |
 | Campaign **Publish** | Saves current edits, then promotes the saved authoring fields to `_campaigns/<slug>.md`, makes the campaign public, and triggers the normal rebuild/deploy path |
@@ -97,6 +97,12 @@ The top-level dashboard order is:
 7. **Marketing**: referral URL builder, saved referral codes, downloadable campaign QR codes, and embed-builder controls.
 
 On reload, the dashboard restores the last allowed top-level tab from browser-local state. It also restores the last Settings sidebar section and the last selected Campaigns campaign/subtab when those surfaces are still available to the signed-in admin. Role checks still win: campaign users are never restored into super-admin-only Settings or Add-ons tabs, and missing campaigns or subtabs fall back to the first available option.
+
+Reports, Analytics, Supporters, Marketing, and the Settings audit log each remember their campaign in this browser. Filters that offer **All** also remember that choice. A saved campaign must still be in the signed-in admin’s campaign list.
+
+Record tables start at **25** rows. The **Rows** buttons above each table select **25**, **50**, **100**, or **All** and remember that table’s setting. In Supporters, **Load more** adds the next batch at the selected size. **All** follows the matching supporter pages automatically. Reports and Analytics sort the whole result before applying the display limit. The report CSV includes the full report. The Analytics and Supporters CSV buttons export the displayed rows. The audit log applies the selected size within its existing search window.
+
+The row buttons align with the right edge of each table. Loading messages appear in small text beneath the filters and row controls. When a long report or supporter list refreshes, the filters stay at the same scroll position.
 
 ## Settings
 
@@ -456,7 +462,7 @@ Add-ons editor and its uploads remain restricted to super admins.
 
 ### Stretch Goals
 
-Stretch goals define funding milestones with thresholds, titles, descriptions, and display status.
+Enter stretch goals in funding order. The campaign page reveals the first public goal at the base goal and each following goal at the preceding public threshold. Reaching a goal’s own threshold adds its reached label. Each nonempty description line displays as a paragraph. See the [stretch-goal authoring fields](CONTENT_MODEL.md#stretch-goals) for visibility options.
 
 ### Ongoing Items
 
@@ -480,8 +486,10 @@ Reports can preview and download standard CSV exports for the campaigns the sign
 
 Supported report types:
 
-- pledge report
+- daily pledge report
 - fulfillment report
+
+The **Rows** buttons sit below the campaign and report-type filters. Each report remembers its own choice of **25**, **50**, **100**, or **All**, including when the preview is empty. **Download CSV** includes every matching row.
 
 The browser report UI is download-oriented. It does not need manual email-send or mark-as-sent controls.
 
@@ -665,6 +673,8 @@ Analytics is derived from existing pledge indexes and campaign summaries. It doe
 Top campaign channels groups pledge records by their saved UTM medium. Counts and amounts follow the existing pledge breakdown, including cancelled records. Untagged means the pledge has no recorded medium.
 
 The dashboard shows cards for pledge totals, revenue categories, net revenue after allocated processor fees, tax, shipping, Stripe fees, pledge status, supporters, average pledge, campaign add-ons, referral attribution, UTM source/medium/campaign/content, fulfillment type, language, and other pledge-derived breakdowns. Money values display exact cents.
+
+Choose **All campaigns** to see the campaign comparison table below the summary cards. Its **Rows** buttons sit directly above the table. Selecting an individual campaign shows its cards and hides the table and its controls.
 
 If a campaign is missing its `campaign-pledges:<slug>` projection, Analytics stays read-only, returns a zeroed campaign row, and shows a non-blocking missing-index notice instead of listing pledge truth or failing the Marketing tab.
 

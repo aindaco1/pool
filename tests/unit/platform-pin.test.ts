@@ -173,14 +173,15 @@ describe('shared platform pin', () => {
     const mainStyles = readFileSync(`${repositoryRoot}/assets/main.scss`, 'utf8');
     const adminStyles = readFileSync(`${repositoryRoot}/assets/admin.scss`, 'utf8');
 
-    expect(mainStyles).toContain('$dustwave-fit-layout-gutter-mode: padding;');
+    const foundation = readFileSync(`${repositoryRoot}/assets/partials/_foundation.scss`, 'utf8');
+    expect(mainStyles).toContain('@import "partials/foundation";');
+    expect(adminStyles).toContain('@import "partials/foundation";');
+    expect(foundation).toContain('$dustwave-fit-layout-gutter-mode: padding;');
     expect(mainStyles).toContain('$dustwave-brand-title-animation-name: pool-brand-shimmer;');
     expect(mainStyles).toContain('$dustwave-brand-title-xsm-font-size: clamp(24px, 7.6vw, 32px);');
-    expect(mainStyles).toContain('@import "mixins";');
+    expect(foundation).toContain('@import "mixins";');
     expect(mainStyles).toContain('@import "layout";');
     expect(mainStyles).toContain('@import "forms";');
-    expect(adminStyles).toContain('$dustwave-fit-layout-gutter-mode: padding;');
-    expect(adminStyles).toContain('@import "mixins";');
   });
 
   it('keeps the Jekyll shipping-country snapshot byte-identical to Platform', () => {

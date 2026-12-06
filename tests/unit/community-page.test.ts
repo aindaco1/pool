@@ -226,7 +226,7 @@ describe('community page script', () => {
     });
 
     const fill = document.querySelector('.result-bar__fill') as HTMLElement;
-    expect(fill.classList.contains('result-bar__fill--w-75')).toBe(true);
+    expect(fill.classList.contains('u-width-pct-75')).toBe(true);
     expect(fill.style.width).toBe('');
 
     consoleLog.mockRestore();

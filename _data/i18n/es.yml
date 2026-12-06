@@ -1057,6 +1057,7 @@ admin:
   download_report_failed: "No se pudo descargar el CSV."
   report_index_required: "Esta campaña necesita reconstruir su índice de aportes antes de previsualizar reportes."
   load_report_preview_failed: "No se pudo cargar la vista previa del reporte."
+  table_rows_all: "Todas"
   report_rows: "Filas"
   report_row_count: "%{count} filas"
   report_empty: "No hay filas disponibles para esta vista previa."

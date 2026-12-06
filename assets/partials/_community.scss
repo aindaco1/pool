@@ -185,10 +185,7 @@
   
   &__footer {
     margin-top: $space-md;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: $space-sm;
+    @include cluster-between($space-sm);
 
     @include xsm {
       flex-direction: column;
@@ -215,9 +212,7 @@
 // Vote results display
 .decision-results {
   .results-bars {
-    display: flex;
-    flex-direction: column;
-    gap: $space-sm;
+    @include stack($space-sm);
   }
 }
 
@@ -251,14 +246,8 @@
     background: $color--primary;
     border-radius: $radius--chip;
     transition: width 0.3s ease;
+  }
 
-	    @for $i from 0 through 100 {
-	      &--w-#{$i} {
-	        width: $i * 1%;
-	      }
-	    }
-	  }
-  
   &__count {
     font-size: $font-size-xs;
     color: $color--secondary;
@@ -329,9 +318,7 @@
 }
 
 .campaigns-list {
-  display: flex;
-  flex-direction: column;
-  gap: $space-sm;
+  @include stack($space-sm);
   max-width: 400px;
   margin: 0 auto;
   

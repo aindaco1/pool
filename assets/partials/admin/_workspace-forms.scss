@@ -1,0 +1,111 @@
+.admin-reports,
+.admin-inventory,
+.admin-marketing,
+.admin-analytics,
+.admin-content,
+.admin-campaigns,
+.admin-supporters,
+.admin-settings {
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.admin-inventory__header,
+.admin-analytics__header,
+.admin-content__header,
+.admin-settings__header {
+  @include cluster-between($space-lg, flex-start);
+  align-items: center;
+}
+
+.admin-analytics__controls,
+.admin-content__controls {
+  align-items: end;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(160px, 1fr) auto;
+  min-width: min(100%, 360px);
+}
+
+.admin-analytics__controls label,
+.admin-content__controls label {
+  @include admin-label;
+  grid-column: 1 / -1;
+}
+
+.admin-reports__form,
+.admin-marketing__form,
+.admin-content__form,
+.admin-supporters__filters {
+  align-items: end;
+  display: grid;
+  gap: 10px 12px;
+  margin-top: 16px;
+}
+
+.admin-reports__form {
+  grid-template-columns: repeat(2, minmax(160px, 1fr)) auto;
+}
+
+.admin-supporters__filters {
+  grid-template-columns: repeat(4, minmax(130px, 1fr)) auto;
+}
+
+.admin-supporters__export {
+  align-self: end;
+}
+
+.admin-marketing__form {
+  grid-template-columns: repeat(3, minmax(160px, 1fr));
+}
+
+.admin-content__form {
+  grid-template-columns: 1fr;
+}
+
+.admin-content__section-heading {
+  grid-column: 1 / -1;
+
+  h3 {
+    margin-bottom: 4px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.admin-reports__field,
+.admin-marketing__field,
+.admin-content__field,
+.admin-supporters__field {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-reports__field label,
+.admin-marketing__field label,
+.admin-content__field label,
+.admin-supporters__field label {
+  @include admin-label;
+}
+
+.admin-reports__field select,
+.admin-marketing__field input,
+.admin-marketing__field select,
+.admin-marketing__field textarea,
+.admin-content__field input,
+.admin-content__field select,
+.admin-content__field textarea,
+.admin-supporters__field select,
+.admin-supporters__field input {
+  min-width: 0;
+}
+
+.admin-content__field textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+}

@@ -2,7 +2,7 @@
 
 **Dust Wave's open-source crowdfunding platform** — [pool.dustwave.xyz](https://pool.dustwave.xyz)
 
-The current release is **v1.2.26**. See the [Changelog](CHANGELOG.md) for release
+The current release is **v1.3.0**. See the [Changelog](CHANGELOG.md) for release
 history and [release evidence](docs/release-evidence/) for validation records.
 Prospective work belongs in the [Roadmap](docs/ROADMAP.md).
 

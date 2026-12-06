@@ -4,11 +4,7 @@
 {% include theme-vars.css %}
 
 // Import partials - foundation
-@import "partials/variables";
-$dustwave-fit-layout-gutter-mode: padding;
-$dustwave-fit-layout-wide-inline-gutter: clamp(32px, 8vw, 128px);
-$dustwave-fit-layout-xsm-inline-gutter: $space-md;
-@import "mixins";
+@import "partials/foundation";
 
 // Import partials - base & layout
 @import "base";
@@ -37,5 +33,3 @@ $dustwave-brand-title-xsm-max-width: 10ch;
 @import "utilities";
 @import "partials/accessibility";
 @import "partials/cart-ui";
-
-// Import partials - overrides

@@ -86,5 +86,18 @@ describe('Pool admin audit search and CSV export', () => {
     expect(csvResponse.status).toBe(200);
     expect(csvResponse.headers.get('content-disposition')).toContain('pool-admin-audit-2026-07-12.csv');
     expect(await csvResponse.text()).toContain("'=HYPERLINK");
+
+    for (let index = 0; index < 260; index++) {
+      await pledges.put(key + index, JSON.stringify(event), { metadata: event });
+    }
+    for (const [limit, count] of [['25', 25], ['900', 250], ['all', 261]] as const) {
+      const result = await worker.fetch(new Request(
+        'https://pool.test/admin/audit?date=2026-07-12&campaignSlug=echoes&limit=' + limit, { headers }
+      ), env, { waitUntil() {} } as any);
+      expect(result.status).toBe(200);
+      const page = await result.json();
+      expect(page.rows).toHaveLength(count);
+      expect(page.page).toMatchObject({ matched: 261, returned: count, valueReads: 0 });
+    }
   });
 });

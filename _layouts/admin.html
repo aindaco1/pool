@@ -106,6 +106,7 @@
               <button id="admin-report-download" class="btn btn--secondary" type="button">{% include t.html key="admin.download_csv" lang=current_lang %}</button>
             </div>
           </form>
+          <div id="admin-report-row-control"></div>
           <div id="admin-report-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
           <div id="admin-report-preview" class="admin-reports__preview"></div>
         </section>
@@ -184,8 +185,15 @@
               <select id="admin-analytics-campaign" class="admin-settings__input" name="campaignSlug"></select>
             </div>
           </div>
-          <div id="admin-analytics-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
-          <div id="admin-analytics-results" class="admin-analytics__results"></div>
+          <div id="admin-analytics-results" class="admin-analytics__results">
+            <section id="admin-analytics-summary" class="admin-analytics__summary admin-section-panel" hidden></section>
+            <div id="admin-analytics-table-heading" class="admin-analytics__table-section" hidden>
+              <p class="admin-analytics__row-count admin-app__muted"></p>
+              <div id="admin-analytics-row-control"></div>
+            </div>
+            <div id="admin-analytics-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
+            <div id="admin-analytics-table-results"></div>
+          </div>
         </section>
 
         <section id="admin-panel-campaigns" class="admin-campaigns admin-content admin-tabs__panel" role="tabpanel" aria-labelledby="admin-tab-campaigns" data-admin-tab-panel="campaigns" hidden>
@@ -269,11 +277,13 @@
 
             <button id="admin-supporters-export" class="btn btn--secondary admin-supporters__export" type="button">{% include t.html key="admin.export_csv" lang=current_lang %}</button>
           </form>
+          <div id="admin-supporters-row-control"></div>
           <div id="admin-supporters-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
           <div id="admin-supporters-results" class="admin-supporters__results"></div>
           <button id="admin-supporters-next" class="btn btn--secondary" type="button" hidden>{% include t.html key="admin.load_more" lang=current_lang %}</button>
         </section>
         </div>
+        <div id="admin-refresh-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
       </section>
     </div>
   </main>
