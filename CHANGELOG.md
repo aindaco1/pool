@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Both report previews and every dashboard table with a **Rows** selector now show **Load more** when another batch is available. Expanding a table keeps its saved row count for the next visit.
+- Dashboard tables pair the matching count with the **Rows** selector in one header. Both report previews and the other record tables show the visible range and offer **Load more** when another batch is available. Expanding a table keeps its saved row count for the next visit.
 
 ## 1.3.0 — 2026-12-05
 

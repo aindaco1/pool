@@ -63,8 +63,7 @@
         var recent = Array.isArray(data?.recent) ? data.recent : [];
         var summary = document.createElement('p');
         summary.className = 'admin-app__muted';
-        summary.textContent = t('admin_sessions_summary', '%{count} active sessions. Login metadata is retained for %{days} days without full IP addresses, full user agents, or precise location.', {
-          count: formatNumber(active.length),
+        summary.textContent = t('admin_sessions_summary', 'Login metadata is retained for %{days} days without full IP addresses, full user agents, or precise location.', {
           days: formatNumber(data?.retentionDays || 30)
         });
         var revokeHelp = document.createElement('p');
@@ -351,7 +350,7 @@
         var matched = Number(data?.page?.matched ?? rows.length);
         var summary = document.createElement('p');
         summary.className = 'admin-app__muted';
-        summary.textContent = t('admin_audit_summary', '%{count} matching events. Sensitive event payloads are excluded.', { count: formatNumber(matched) });
+        summary.textContent = t('admin_audit_summary', 'Sensitive event payloads are excluded.');
         results.append(summary);
         var statusHelp = createProductLabelRow(
           t('admin_audit_status', 'Status / changes'),
@@ -367,6 +366,7 @@
           results.append(truncated);
         }
         if (!rows.length) {
+          context.setTableRowCount(root, 'audit', 0);
           var empty = document.createElement('p');
           empty.className = 'admin-app__muted';
           empty.textContent = t('admin_audit_empty', 'No matching audit events.');
@@ -400,6 +400,7 @@
         auditTable.wrap.append(auditTable.table);
         results.append(auditTable.wrap);
         context.appendTablePager(results, auditTable.table, 'audit', {
+          headerRoot: root,
           total: matched,
           limit: limit,
           loadRemaining: function(next) { loadAuditReview(root, filters, next); }
@@ -415,7 +416,10 @@
         if (auditRequest) auditRequest.abort();
         var controller = new AbortController();
         auditRequest = controller;
-        if (!expandedLimit) root.querySelector('[data-admin-audit-results]').replaceChildren();
+        if (!expandedLimit) {
+          root.querySelector('[data-admin-audit-results]').replaceChildren();
+          context.setTableRowCount(root, 'audit');
+        }
         var more = root.querySelector('[aria-controls="admin-record-table-audit"]');
         if (more) more.disabled = true;
         context.setLoadingText(status, t('admin_audit_loading', 'Loading audit events...'));

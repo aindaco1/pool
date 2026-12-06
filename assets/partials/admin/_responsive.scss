@@ -139,6 +139,10 @@
 }
 
 @include xsm {
+  .admin-table-rows .btn {
+    padding-inline: 6px;
+  }
+
   .admin-dashboard {
     padding: 28px 0 40px;
   }

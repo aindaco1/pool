@@ -104,7 +104,7 @@ Record tables start at **25** rows. The **Rows** buttons above each table select
 
 Reports and Analytics sort the full result before displaying the selected rows. The report CSV includes the full report. The Analytics and Supporters CSV buttons export the displayed rows, including any added with **Load more**. The audit log pages through matching events within its existing search window.
 
-The row buttons align with the right edge of each table. Loading messages appear in small text beneath the filters and row controls. When a long report or supporter list refreshes, the filters stay at the same scroll position.
+Each table header shows the count on the left and the **Rows** buttons on the right. A table with 115 matches starts at **1–25 of 115 rows** and shows **1–50 of 115 rows** after **Load more**. When every match is visible, the header shows the total alone. Analytics counts campaigns and Supporters counts matching supporter records. Loading messages appear in small text beneath the controls. When a long report or supporter list refreshes, the filters stay at the same scroll position.
 
 ## Settings
 
