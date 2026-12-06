@@ -174,7 +174,7 @@
         if (!force && ['loading', 'loaded'].includes(root.dataset.adminSessionState || '')) return;
         var status = root.querySelector('[data-admin-session-status]');
         root.dataset.adminSessionState = 'loading';
-        if (!options?.preserveStatus) setText(status, t('admin_sessions_loading', 'Loading admin sessions...'));
+        if (!options?.preserveStatus) context.setLoadingText(status, t('admin_sessions_loading', 'Loading admin sessions...'));
         try {
           renderSessions(root, await requestJson('/admin/sessions', { method: 'GET' }));
           root.dataset.adminSessionState = 'loaded';
@@ -206,7 +206,7 @@
         var results = document.createElement('div');
         results.className = 'admin-session-review__results';
         results.dataset.adminSessionResults = 'true';
-        root.append(actions, status, results);
+        root.append(actions, results, status);
         return root;
       }
 
@@ -408,7 +408,7 @@
         if (auditRequest) auditRequest.abort();
         var controller = new AbortController();
         auditRequest = controller;
-        setText(status, t('admin_audit_loading', 'Loading audit events...'));
+        context.setLoadingText(status, t('admin_audit_loading', 'Loading audit events...'));
         try {
           var query = new URLSearchParams(auditQuery(root));
           query.set('limit', context.tableRowLimit('audit'));
@@ -427,7 +427,7 @@
 
       async function downloadAuditCsv(root) {
         var status = root.querySelector('[data-admin-audit-status]');
-        setText(status, t('admin_audit_exporting', 'Preparing audit CSV...'));
+        context.setLoadingText(status, t('admin_audit_exporting', 'Preparing audit CSV...'));
         try {
           var query = auditQuery(root);
           await downloadBlobResult(

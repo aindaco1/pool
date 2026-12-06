@@ -170,6 +170,12 @@ body.campaign-preview-render {
   display: none;
 }
 
+.admin-loading-message {
+  display: block;
+  font-size: $type--meta;
+  line-height: 1.4;
+}
+
 .admin-dashboard__status[data-admin-prominent-status="true"] {
   @include admin-surface(12px 14px);
   align-items: center;

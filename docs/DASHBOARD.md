@@ -102,6 +102,8 @@ Reports, Analytics, Supporters, Marketing, and the Settings audit log each remem
 
 Record tables start at **25** rows. The **Rows** buttons above each table select **25**, **50**, **100**, or **All** and remember that table’s setting. In Supporters, **Load more** adds the next batch at the selected size. **All** follows the matching supporter pages automatically. Reports and Analytics sort the whole result before applying the display limit. The report CSV includes the full report. The Analytics and Supporters CSV buttons export the displayed rows. The audit log applies the selected size within its existing search window.
 
+Loading messages appear in small text beneath the filters and row controls.
+
 ## Settings
 
 Settings are grouped in a left sidebar. Super admins can edit publishable configuration sections and save runtime-only user management separately.

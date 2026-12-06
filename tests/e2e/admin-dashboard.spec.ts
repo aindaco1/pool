@@ -2323,6 +2323,50 @@ test.describe('Admin Dashboard', () => {
     await expect(control.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  for (const width of [390, 1280]) {
+    test(`keeps dashboard filters still during loading at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const calls = await signInWithMagicToken(page);
+      await expect.poll(() => calls.supporters.length).toBeGreaterThan(0);
+      for (const [tab, campaign, status, endpoint] of [
+        ['Supporters', '#admin-supporter-campaign', '#admin-supporters-status', '/admin/supporters'],
+        ['Reports', '#admin-report-campaign', '#admin-report-status', '/admin/reports/campaign-runner/preview'],
+        ['Analytics', '#admin-analytics-campaign', '#admin-analytics-status', '/admin/analytics']
+      ]) {
+        await selectAdminSection(page, tab);
+        const panel = page.getByRole('tabpanel', { name: tab, exact: true });
+        const rows = panel.getByRole('group', { name: 'Rows' });
+        const filter = page.locator(campaign);
+        const feedback = page.locator(status);
+        await expect(feedback).toBeEmpty();
+        const top = (element: Element) => Math.round(element.getBoundingClientRect().top + window.scrollY);
+        const filterTop = await filter.evaluate(top);
+        const rowsTop = await rows.evaluate(top);
+        const pattern = `${WORKER_BASE}${endpoint}?**`;
+        let resume!: () => void;
+        const pending = new Promise<void>(resolve => { resume = resolve; });
+        await page.route(pattern, async route => { await pending; await route.fallback(); }, { times: 1 });
+        try {
+          await filter.selectOption('hand-relations');
+          const message = feedback.locator('.admin-loading-message');
+          await expect(message).toBeVisible();
+          expect(await filter.evaluate(top)).toBe(filterTop);
+          expect(await rows.evaluate(top)).toBe(rowsTop);
+          expect(await message.evaluate(top)).toBeGreaterThanOrEqual(
+            await rows.evaluate(el => Math.round(el.getBoundingClientRect().bottom + window.scrollY))
+          );
+          expect(await message.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(
+            await panel.evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+          );
+        } finally {
+          resume();
+        }
+        await expect(feedback).toBeEmpty();
+        expect(await rows.evaluate(top)).toBe(rowsTop);
+      }
+    });
+  }
+
   test('keeps row choices available for empty reports and preserves the previous shared preference', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('pool-admin-dashboard-state:v1', JSON.stringify({ tableRows: { reports: '100' } })));
     await signInWithMagicToken(page);

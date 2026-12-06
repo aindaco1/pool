@@ -28,6 +28,7 @@
   var loginForm = document.getElementById('admin-login-form');
   var emailInput = document.getElementById('admin-email');
   var authStatus = document.getElementById('admin-auth-status');
+  var refreshStatus = document.getElementById('admin-refresh-status');
   var turnstileSiteKey = String(loginForm?.dataset?.adminTurnstileSiteKey || '').trim();
   var turnstileWidgetRoot = document.querySelector('[data-admin-turnstile-widget]');
   var app = document.getElementById('admin-app');
@@ -347,6 +348,15 @@
 
   function setText(node, value) {
     setStatusText(node, value);
+  }
+
+  function setLoadingText(node, value) {
+    if (!node) return;
+    setText(node, '');
+    var message = document.createElement('small');
+    message.className = 'admin-loading-message';
+    message.textContent = value;
+    node.append(message);
   }
 
   function setProminentStatus(node, value) {
@@ -1463,7 +1473,7 @@
     root.dataset.planUsageState = 'loading';
     if (status) {
       status.hidden = false;
-      status.textContent = t('plan_usage_loading', 'Loading plan usage...');
+      setLoadingText(status, t('plan_usage_loading', 'Loading plan usage...'));
     }
     try {
       var data = await requestJson('/admin/plan-usage', { method: 'GET' });
@@ -1557,7 +1567,7 @@
     if (!(root instanceof HTMLElement) || root.dataset.performanceObservabilityState === 'loading') return;
     var status = root.querySelector('[data-performance-observability-status]');
     root.dataset.performanceObservabilityState = 'loading';
-    if (status) status.textContent = t('performance_observability_loading', 'Loading Worker timing...');
+    setLoadingText(status, t('performance_observability_loading', 'Loading Worker timing...'));
     try {
       var data = await requestJson('/admin/observability/performance?days=7', { method: 'GET' });
       renderPerformanceObservability(root, data);
@@ -1589,7 +1599,7 @@
     status.setAttribute('aria-live', 'polite');
     var results = document.createElement('div');
     results.dataset.performanceObservabilityResults = 'true';
-    root.append(refresh, status, results);
+    root.append(refresh, results, status);
     return root;
   }
 
@@ -1616,6 +1626,7 @@
       requestBlob: requestBlob,
       requestJson: requestJson,
       setText: setText,
+      setLoadingText: setLoadingText,
       t: t
     });
     return adminSettingsReviewApi;
@@ -1658,9 +1669,9 @@
     status.className = 'admin-dashboard__status';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    status.textContent = sessions
+    setLoadingText(status, sessions
       ? t('admin_sessions_loading', 'Loading admin sessions...')
-      : t('admin_audit_loading', 'Loading audit events...');
+      : t('admin_audit_loading', 'Loading audit events...'));
     root.append(status);
     return root;
   }
@@ -5314,7 +5325,7 @@
   async function loadMarketingSharedDraft() {
     var campaign = selectedMarketingCampaign();
     if (!campaign?.slug) return;
-    setSharedMarketingDraftStatus('marketing', t('marketing_shared_draft_loading', 'Loading shared Marketing draft...'));
+    setLoadingText(sharedMarketingDraftStatus('marketing'), t('marketing_shared_draft_loading', 'Loading shared Marketing draft...'));
     try {
       var data = await readSharedMarketingDraft('marketing', campaign.slug);
       var draft = data?.draft;
@@ -5705,7 +5716,7 @@
   async function loadMarketingAnnouncementSharedDraft() {
     var campaignSlug = selectedMarketingAnnouncementCampaignSlug();
     if (!campaignSlug) return;
-    setSharedMarketingDraftStatus('blast', t('marketing_announcement_shared_draft_loading', 'Loading shared Blast draft...'));
+    setLoadingText(sharedMarketingDraftStatus('blast'), t('marketing_announcement_shared_draft_loading', 'Loading shared Blast draft...'));
     try {
       var data = await readSharedMarketingDraft('blast', campaignSlug);
       var draft = data?.draft;
@@ -5889,7 +5900,7 @@
     var campaignSlug = selectedMarketingAnnouncementCampaignSlug();
     if (!campaignSlug || !marketingAnnouncementHistory || marketingAnnouncementHistoryLoading) return;
     marketingAnnouncementHistoryLoading = true;
-    setText(marketingAnnouncementHistory, t('marketing_announcement_history_loading', 'Loading sent blasts...'));
+    setLoadingText(marketingAnnouncementHistory, t('marketing_announcement_history_loading', 'Loading sent blasts...'));
     try {
       var params = new URLSearchParams({ campaignSlug });
       var data = await requestJson('/admin/marketing/announcements?' + params.toString(), { method: 'GET' });
@@ -6416,7 +6427,7 @@
     if (!force && marketingAbandonedHealthLoadedCampaignSlug === campaign.slug) return;
     if (marketingAbandonedHealthLoading === campaign.slug) return;
     marketingAbandonedHealthLoading = campaign.slug;
-    setText(marketingAbandonedHealthRoot, t('abandoned_health_loading', 'Loading abandoned-checkout health...'));
+    setLoadingText(marketingAbandonedHealthRoot, t('abandoned_health_loading', 'Loading abandoned-checkout health...'));
     try {
       var params = new URLSearchParams({ campaignSlug: campaign.slug });
       var data = await requestJson('/admin/abandoned-checkout/health?' + params.toString(), { method: 'GET' });
@@ -6950,7 +6961,8 @@
     });
     table.append(caption, thead, tbody);
     sortAnalyticsRows(table);
-    appendRecordTable(wrap, table, 'analytics');
+    table.dataset.rowLimit = tableRowLimit('analytics');
+    wrap.append(table);
     var actions = document.createElement('div');
     actions.className = 'admin-analytics__table-actions';
     var exportButton = document.createElement('button');
@@ -6967,7 +6979,7 @@
     if (!analyticsRoot) return;
     var params = new URLSearchParams();
     if (analyticsCampaign?.value) params.set('campaignSlug', analyticsCampaign.value);
-    setText(analyticsStatus, t('analytics_loading', 'Loading analytics...'));
+    setLoadingText(analyticsStatus, t('analytics_loading', 'Loading analytics...'));
     try {
       var data = await requestJson('/admin/analytics' + (params.toString() ? '?' + params.toString() : ''), { method: 'GET' });
       renderAnalytics(data);
@@ -7960,7 +7972,7 @@
       controls.append(tabs, searchLabel, sortLabel);
       var results = document.createElement('div');
       results.className = 'admin-content-media-library';
-      results.textContent = t('content_media_library_loading', 'Loading media...');
+      setLoadingText(results, t('content_media_library_loading', 'Loading media...'));
       var operations = document.createElement('div');
       operations.className = 'admin-content-media-library__operations';
       var replaceLabel = document.createElement('label');
@@ -9198,7 +9210,7 @@
     var snapshotAtRequest = currentContentSnapshot();
     var unsavedAtRequest = (loadedContentCampaignSlug === slug && contentNeedsPublishing()) || contentDraftStorageFailed;
 
-    setText(contentStatus, t('content_loading', 'Loading campaign content...'));
+    setLoadingText(contentStatus, t('content_loading', 'Loading campaign content...'));
     try {
       var data = await requestJson((campaignSave ? '/admin/campaigns/draft' : '/admin/content/campaign') + '?campaignSlug=' + encodeURIComponent(slug), { method: 'GET' });
       if (requestId !== contentLoadRequestId || selectedContentCampaignSlug() !== slug) return;
@@ -10113,9 +10125,13 @@
   }
 
   function renderReportRowControl() {
-    document.getElementById('admin-report-row-control')?.replaceChildren(
-      tableRowControl(reportTableKey(), function(value) {
-        var table = reportPreviewRoot?.querySelector('table');
+    renderPreviewRowControl('admin-report-row-control', reportPreviewRoot, reportTableKey());
+  }
+
+  function renderPreviewRowControl(id, results, key) {
+    document.getElementById(id)?.replaceChildren(
+      tableRowControl(key, function(value) {
+        var table = results?.querySelector('table[data-row-limit]');
         if (table) table.dataset.rowLimit = value;
       })
     );
@@ -10242,7 +10258,7 @@
       return;
     }
 
-    setText(reportStatus, t('loading_report_preview', 'Building report preview...'));
+    setLoadingText(reportStatus, t('loading_report_preview', 'Building report preview...'));
     try {
       var data = await requestJson('/admin/reports/campaign-runner/preview?' + reportQueryParams().toString(), { method: 'GET' });
       if (requestId !== reportPreviewRequestId) return;
@@ -10263,7 +10279,7 @@
       return;
     }
 
-    setText(reportStatus, t('downloading_report', 'Preparing CSV download...'));
+    setLoadingText(reportStatus, t('downloading_report', 'Preparing CSV download...'));
     try {
       var result = await requestBlob('/admin/reports/campaign-runner.csv?' + reportQueryParams().toString(), { method: 'GET' });
       await downloadBlobResult(result, 'campaign-runner-report.csv');
@@ -10365,7 +10381,7 @@
 
   async function loadInventory() {
     if (!inventoryRoot || currentUser?.role !== 'super_admin') return;
-    setText(inventoryStatus, t('loading_inventory', 'Loading inventory...'));
+    setLoadingText(inventoryStatus, t('loading_inventory', 'Loading inventory...'));
     try {
       var data = await requestJson('/admin/add-ons/inventory', { method: 'GET' });
       renderInventory(data);
@@ -10697,7 +10713,7 @@
     var all = tableRowLimit('supporters') === 'all';
     var rows = [];
     var params = supporterQueryParams(cursor);
-    setText(supportersStatus, t('loading_supporters', 'Loading supporters...'));
+    setLoadingText(supportersStatus, t('loading_supporters', 'Loading supporters...'));
     try {
       do {
         var data = await requestJson('/admin/supporters?' + params.toString(), { method: 'GET', signal: controller.signal });
@@ -10722,7 +10738,7 @@
   }
 
   async function loadSettings() {
-    setText(settingsStatus, t('settings_loading', 'Loading settings...'));
+    if (activeAdminTabName() === 'settings') setLoadingText(refreshStatus, t('settings_loading', 'Loading settings...'));
     try {
       var params = new URLSearchParams({ preferredLang: lang || 'en' });
       if (campaignSave) params.set('working', 'true');
@@ -10733,28 +10749,29 @@
     } catch (error) {
       logger.error('Failed to load admin settings', error);
       setText(settingsStatus, t('settings_load_failed', 'Unable to load settings.'));
+    } finally {
+      setText(refreshStatus, '');
     }
   }
 
   async function loadSummary() {
-    var statusTarget = activeAdminStatus();
-    setText(statusTarget, t('refreshing', 'Refreshing...'));
+    setLoadingText(refreshStatus, t('refreshing', 'Refreshing...'));
     try {
       var summary = await requestJson('/admin/dashboard/summary', { method: 'GET' });
       renderSummary(summary);
-      setText(statusTarget, '');
+      setText(refreshStatus, '');
       await loadSettings();
       await loadReportPreview();
       await loadAnalytics();
       await loadSupporters({ append: false });
     } catch (error) {
       logger.error('Failed to load admin summary', error);
-      setText(statusTarget, t('load_summary_failed', 'Unable to load the admin summary.'));
+      setText(refreshStatus, t('load_summary_failed', 'Unable to load the admin summary.'));
     }
   }
 
   async function loadSession() {
-    setAuthStatus(t('loading_session', 'Checking admin session...'));
+    setLoadingText(authStatus, t('loading_session', 'Checking admin session...'));
     try {
       var session = await requestJson('/admin/session', { method: 'GET' });
       currentCsrf = session.csrfToken || '';
@@ -10766,7 +10783,8 @@
   }
 
   async function exchangeToken(token) {
-    showAuth(t('exchanging_token', 'Signing you in...'));
+    showAuth();
+    setLoadingText(authStatus, t('exchanging_token', 'Signing you in...'));
     try {
       var result = await requestJson('/admin/auth/exchange', {
         method: 'POST',
@@ -10789,7 +10807,7 @@
       event.preventDefault();
       var email = String(emailInput?.value || '').trim();
       if (!email) return;
-      setAuthStatus(t('sending_link', 'Sending magic link...'));
+      setLoadingText(authStatus, t('sending_link', 'Sending magic link...'));
       try {
         var challengeToken = await adminTurnstileTokenForSubmit();
         if (hasAdminTurnstile() && !challengeToken) {
@@ -10898,6 +10916,7 @@
     });
   }
 
+  renderPreviewRowControl('admin-analytics-row-control', analyticsRoot, 'analytics');
   renderReportRowControl();
   [reportCampaign, reportType].forEach(function(control) {
     if (!control) return;

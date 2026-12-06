@@ -185,6 +185,7 @@
               <select id="admin-analytics-campaign" class="admin-settings__input" name="campaignSlug"></select>
             </div>
           </div>
+          <div id="admin-analytics-row-control"></div>
           <div id="admin-analytics-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
           <div id="admin-analytics-results" class="admin-analytics__results"></div>
         </section>
@@ -270,12 +271,13 @@
 
             <button id="admin-supporters-export" class="btn btn--secondary admin-supporters__export" type="button">{% include t.html key="admin.export_csv" lang=current_lang %}</button>
           </form>
-          <div id="admin-supporters-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
           <div id="admin-supporters-row-control"></div>
+          <div id="admin-supporters-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
           <div id="admin-supporters-results" class="admin-supporters__results"></div>
           <button id="admin-supporters-next" class="btn btn--secondary" type="button" hidden>{% include t.html key="admin.load_more" lang=current_lang %}</button>
         </section>
         </div>
+        <div id="admin-refresh-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
       </section>
     </div>
   </main>
