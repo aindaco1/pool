@@ -1148,7 +1148,7 @@ test.describe('Admin Dashboard', () => {
     await selectSettingsSection(page, 'Admin sessions');
     await expect.poll(() => calls.adminSessions.length).toBe(1);
     const sessionReview = page.locator('[data-admin-session-review]');
-    await expect(sessionReview).toContainText('Active sessions: 2');
+    await expect(sessionReview.locator('[data-table-count="sessions"]')).toHaveText('2 rows');
     await expect(sessionReview).toContainText('without full IP addresses, full user agents, or precise location');
     await expect(sessionReview).toContainText('Current session');
     const otherSession = sessionReview.locator('tr').filter({ hasText: 'other-admin@example.com' }).first();
@@ -2223,9 +2223,10 @@ test.describe('Admin Dashboard', () => {
       const cursor = Number(params.get('cursor'));
       const limit = Number(params.get('limit'));
       requests.push([cursor, limit]);
-      const batch = supporters.slice(cursor, cursor + limit);
+      const matches = params.get('q') ? [] : supporters;
+      const batch = matches.slice(cursor, cursor + limit);
       await route.fulfill({ headers: JSON_HEADERS, json: {
-        supporters: batch, page: { nextCursor: cursor + limit < supporters.length ? cursor + limit : null }
+        supporters: batch, page: { matched: matches.length, nextCursor: cursor + limit < matches.length ? cursor + limit : null }
       } });
     });
     await selectAdminSection(page, 'Supporters');
@@ -2233,15 +2234,20 @@ test.describe('Admin Dashboard', () => {
     const rows = page.locator('#admin-supporters-results tbody tr');
     const control = page.locator('[data-table-rows="supporters"]');
     const next = page.locator('#admin-supporters-next');
+    const count = page.locator('[data-table-count="supporters"]');
     await expect(rows).toHaveCount(25);
+    await expect(count).toHaveText('1–25 of 137 supporters');
     await control.getByRole('button', { name: '50' }).click();
     await expect(rows).toHaveCount(50);
+    await expect(count).toHaveText('1–50 of 137 supporters');
     await next.click();
     await expect(rows).toHaveCount(100);
+    await expect(count).toHaveText('1–100 of 137 supporters');
     await control.getByRole('button', { name: '100' }).click();
     await expect.poll(() => requests.at(-1)).toEqual([0, 100]);
     await control.getByRole('button', { name: 'All' }).click();
     await expect(rows).toHaveCount(137);
+    await expect(count).toHaveText('137 supporters');
     await expect(next).toBeHidden();
     await expect(rows.last()).toContainText('order-136');
     expect(requests.slice(-2)).toEqual([[0, 100], [100, 100]]);
@@ -2251,6 +2257,9 @@ test.describe('Admin Dashboard', () => {
     await expect(page.locator('#admin-supporter-campaign')).toHaveValue('hand-relations');
     await control.getByRole('button', { name: '25' }).click();
     await expect(rows).toHaveCount(25);
+    await page.locator('#admin-supporter-query').fill('no matches');
+    await expect(count).toHaveText('0 supporters');
+    await expect(rows).toHaveCount(0);
   });
 
   test('discards an unfinished All request after changing campaign', async ({ page }) => {
@@ -2300,15 +2309,33 @@ test.describe('Admin Dashboard', () => {
     const control = page.locator('#admin-panel-reports').getByRole('group', { name: 'Rows' });
     const type = page.locator('#admin-report-type');
     const visible = page.locator('.admin-reports__table tbody tr:visible');
+    const more = page.locator('#admin-report-preview').getByRole('button', { name: 'Load more' });
     await expect(visible).toHaveCount(25);
     for (const report of ['pledge', 'fulfillment']) {
+      const summary = page.locator('[data-table-count="report-' + report + '"]');
       await type.selectOption(report);
       await expect(visible).toHaveCount(25);
+      await expect(summary).toHaveText('1–25 of 115 rows');
+      await more.click();
+      await expect(visible).toHaveCount(50);
+      await more.click();
+      await expect(visible).toHaveCount(75);
+      await expect(summary).toHaveText('1–75 of 115 rows');
+      await expect(control.getByRole('button', { name: '25', exact: true })).toHaveAttribute('aria-pressed', 'true');
       for (const count of [50, 100, 115]) {
         await control.getByRole('button', { name: count === 115 ? 'All' : String(count), exact: true }).click();
         await expect(visible).toHaveCount(count);
+        await expect(summary).toHaveText(count === 115 ? '115 rows' : '1–' + count + ' of 115 rows');
       }
-      if (report === 'pledge') await control.getByRole('button', { name: '50', exact: true }).click();
+      await expect(more).toBeHidden();
+      if (report === 'pledge') {
+        await control.getByRole('button', { name: '50', exact: true }).click();
+        await more.click();
+        await expect(visible).toHaveCount(100);
+        await more.click();
+        await expect(visible).toHaveCount(115);
+        await expect(more).toBeHidden();
+      }
     }
     await page.reload();
     await type.selectOption('pledge');
@@ -2318,12 +2345,109 @@ test.describe('Admin Dashboard', () => {
     await sort.click();
     await expect(visible.first()).toHaveText('114');
     await expect(visible.last()).toHaveText('065');
+    await more.click();
+    await expect(visible.last()).toHaveText('015');
     await type.selectOption('fulfillment');
     await expect(visible).toHaveCount(115);
     await expect(control.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  for (const width of [390, 1280]) {
+  test('offers another analytics page only when matching campaigns remain and exports the visible rows', async ({ page }) => {
+    await signInWithMagicToken(page);
+    let count = 25;
+    await page.route(`${WORKER_BASE}/admin/analytics*`, route => route.fulfill({
+      headers: JSON_HEADERS, json: {
+        scope: new URL(route.request().url()).searchParams.has('campaignSlug') ? 'campaign' : 'portfolio',
+        campaigns: Array.from({ length: count }, (_, index) => ({ title: 'Campaign ' + index }))
+      }
+    }));
+    await selectAdminSection(page, 'Analytics');
+    const campaign = page.locator('#admin-analytics-campaign');
+    const panel = page.locator('#admin-panel-analytics');
+    const more = panel.getByRole('button', { name: 'Load more' });
+    const rows = panel.locator('tbody tr:visible');
+    const summary = panel.locator('[data-table-count="analytics"]');
+    for (const [total, label] of [[0, '0 campaigns'], [1, '1 campaign'], [12, '12 campaigns'], [25, '25 campaigns'], [26, '1–25 of 26 campaigns']] as const) {
+      count = total;
+      await campaign.selectOption('hand-relations');
+      await expect(panel.getByRole('table')).toHaveCount(0);
+      await campaign.selectOption('');
+      await expect(rows).toHaveCount(Math.min(25, count));
+      await expect(summary).toHaveText(label);
+      if (count === 25) await expect(more).toBeHidden();
+    }
+    await more.click();
+    await expect(rows).toHaveCount(26);
+    await expect(summary).toHaveText('26 campaigns');
+    await expect(more).toBeHidden();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), panel.getByRole('button', { name: 'Export CSV' }).click()
+    ]);
+    expect(fs.readFileSync((await download.path())!, 'utf8').trimEnd().split('\n')).toHaveLength(27);
+    await panel.getByRole('button', { name: '50', exact: true }).click();
+    await expect(rows).toHaveCount(26);
+    await expect(more).toBeHidden();
+  });
+
+  test('pages the two session tables independently on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInWithMagicToken(page);
+    const sessions = Array.from({ length: 52 }, (_, index) => ({ id: String(index), email: 'admin-' + index + '@example.test' }));
+    await page.route(`${WORKER_BASE}/admin/sessions`, route => route.fulfill({
+      headers: JSON_HEADERS, json: { active: sessions.slice(0, 25), recent: sessions }
+    }));
+    await selectSettingsSection(page, 'Admin sessions');
+    const active = page.getByRole('table', { name: 'Active administrator sessions' });
+    const logins = page.getByRole('table', { name: 'Recent administrator logins' });
+    const more = page.locator('[data-admin-session-results]').getByRole('button', { name: 'Load more' });
+    await expect(active.locator('tbody tr:visible')).toHaveCount(25);
+    await expect(logins.locator('tbody tr:visible')).toHaveCount(25);
+    await expect(more).toHaveCount(1);
+    await more.click();
+    await expect(logins.locator('tbody tr:visible')).toHaveCount(50);
+    await more.click();
+    await expect(logins.locator('tbody tr:visible')).toHaveCount(52);
+    await expect(more).toBeHidden();
+  });
+
+  test('pages audit matches in the applied search and starts at the saved size for a new search', async ({ page }) => {
+    await signInWithMagicToken(page);
+    const requests: Array<{ q: string | null; limit: string | null }> = [];
+    await page.route(`${WORKER_BASE}/admin/audit?**`, route => {
+      const params = new URL(route.request().url()).searchParams;
+      const limit = params.get('limit');
+      const q = params.get('q');
+      requests.push({ q, limit });
+      const matched = q ? 25 : 63;
+      const returned = Math.min(matched, Number(limit) || Infinity);
+      return route.fulfill({ headers: JSON_HEADERS, json: {
+        rows: Array.from({ length: returned }, (_, index) => ({ action: 'event-' + index })),
+        page: { matched, returned }
+      } });
+    });
+    await selectSettingsSection(page, 'Audit log');
+    const review = page.locator('[data-admin-audit-review]');
+    const more = review.getByRole('button', { name: 'Load more' });
+    const rows = review.locator('tbody tr:visible');
+    const count = review.locator('[data-table-count="audit"]');
+    await expect(rows).toHaveCount(25);
+    await expect(count).toHaveText('1–25 of 63 rows');
+    await review.locator('[name="q"]').fill('new search');
+    await more.click();
+    await expect(rows).toHaveCount(50);
+    await expect(count).toHaveText('1–50 of 63 rows');
+    await more.click();
+    await expect(rows).toHaveCount(63);
+    await expect(more).toBeHidden();
+    expect(requests).toEqual([{ q: null, limit: '25' }, { q: null, limit: 'all' }]);
+    await review.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(rows).toHaveCount(25);
+    await expect(more).toBeHidden();
+    expect(requests.at(-1)).toEqual({ q: 'new search', limit: '25' });
+    await expect(count).toHaveText('25 rows');
+  });
+
+  for (const width of [390, 768, 1280]) {
     test(`keeps dashboard filters still during loading at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       const calls = await signInWithMagicToken(page);
@@ -2349,10 +2473,16 @@ test.describe('Admin Dashboard', () => {
         }
         await expect(feedback).toBeEmpty();
         await expect(rows).toBeVisible();
-        const rightInset = await rows.evaluate(el => (
-          el.getBoundingClientRect().right - el.lastElementChild!.getBoundingClientRect().right
-        ));
-        expect(Math.abs(rightInset)).toBeLessThanOrEqual(1);
+        const header = panel.locator('.admin-table-header');
+        const count = header.locator('[data-table-count]');
+        await expect(count).toHaveText(/\d/);
+        const countBox = (await count.boundingBox())!;
+        const controlBox = (await rows.boundingBox())!;
+        const headerBox = (await header.boundingBox())!;
+        expect(countBox.x).toBeCloseTo(headerBox.x, 0);
+        expect(countBox.x + countBox.width).toBeLessThanOrEqual(controlBox.x);
+        expect(countBox.y + countBox.height / 2).toBeCloseTo(controlBox.y + controlBox.height / 2, 0);
+        expect(controlBox.x + controlBox.width).toBeCloseTo(headerBox.x + headerBox.width, 0);
         if (tab === 'Analytics') {
           const summary = panel.locator('#admin-analytics-summary');
           const table = panel.getByRole('table', { name: 'Campaign analytics' });
@@ -2409,6 +2539,7 @@ test.describe('Admin Dashboard', () => {
     for (const report of ['pledge', 'fulfillment']) {
       await page.locator('#admin-report-type').selectOption(report);
       await expect(page.locator('#admin-report-preview')).toContainText('No report rows');
+      await expect(page.locator('#admin-report-row-control [data-table-count]')).toHaveText('0 rows');
       await expect(control.getByRole('button', { name: '100', exact: true })).toHaveAttribute('aria-pressed', 'true');
       await control.getByRole('button', { name: '25', exact: true }).click();
       await expect(control.getByRole('button', { name: '25', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -2640,7 +2771,7 @@ test.describe('Admin Dashboard', () => {
     await expect(page.locator('#admin-settings-results')).toContainText('No se permiten devoluciones');
     await selectSettingsSection(page, 'Sesiones de administración');
     await expect.poll(() => calls.adminSessions.length).toBe(1);
-    await expect(page.locator('[data-admin-session-review]')).toContainText('Sesiones activas: 2');
+    await expect(page.locator('[data-table-count="sessions"]')).toHaveText('2 filas');
     await expect(page.locator('[data-admin-session-review]')).toContainText('Sesión actual');
     await expect(page.getByRole('button', { name: 'Actualizar sesiones' })).toBeVisible();
     await selectSettingsSection(page, 'Registro de auditoría');
@@ -2662,6 +2793,16 @@ test.describe('Admin Dashboard', () => {
     await expect(localizedAudit.locator('[name="q"]')).toHaveAttribute('placeholder', 'Objetivo, estado o campo modificado');
     await expect(page.getByRole('textbox', { name: 'Correo del administrador', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Exportar CSV filtrado' })).toBeVisible();
+    const reportRows = Array.from({ length: 40 }, (_, index) => [String(index + 1)]);
+    await page.route(`${WORKER_BASE}/admin/reports/campaign-runner/preview?**`, route =>
+      route.fulfill({ headers: JSON_HEADERS, json: { header: ['Pedido'], rows: reportRows } })
+    );
+    await selectAdminSection(page, 'Reportes');
+    await page.locator('#admin-report-type').selectOption('fulfillment');
+    const count = page.locator('[data-table-count="report-fulfillment"]');
+    await expect(count).toHaveText('1–25 de 40 filas');
+    await page.locator('#admin-report-row-control').getByRole('button', { name: '50', exact: true }).click();
+    await expect(count).toHaveText('40 filas');
   });
 
   test('previews reports and downloads CSVs', async ({ page }) => {

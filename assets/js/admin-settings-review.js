@@ -23,7 +23,7 @@
           : parsed.toLocaleString(lang || 'en');
       }
 
-      function createReviewTable(key, captionText, headers) {
+      function createReviewTable(captionText, headers) {
         var wrap = document.createElement('div');
         wrap.className = 'admin-settings-review__table-wrap';
         var table = document.createElement('table');
@@ -37,9 +37,7 @@
         thead.append(headerRow);
         var body = document.createElement('tbody');
         table.append(caption, thead, body);
-        if (key) context.appendRecordTable(wrap, table, key);
-        else wrap.append(table);
-        return { wrap: wrap, body: body, headers: headers };
+        return { wrap: wrap, table: table, body: body, headers: headers };
       }
 
       function appendCells(reviewTable, row, values) {
@@ -65,8 +63,7 @@
         var recent = Array.isArray(data?.recent) ? data.recent : [];
         var summary = document.createElement('p');
         summary.className = 'admin-app__muted';
-        summary.textContent = t('admin_sessions_summary', '%{count} active sessions. Login metadata is retained for %{days} days without full IP addresses, full user agents, or precise location.', {
-          count: formatNumber(active.length),
+        summary.textContent = t('admin_sessions_summary', 'Login metadata is retained for %{days} days without full IP addresses, full user agents, or precise location.', {
           days: formatNumber(data?.retentionDays || 30)
         });
         var revokeHelp = document.createElement('p');
@@ -83,7 +80,7 @@
           emptyActive.textContent = t('admin_sessions_none_active', 'No active sessions.');
           results.append(emptyActive);
         } else {
-          var activeTable = createReviewTable('sessions', t('admin_sessions_active_caption', 'Active administrator sessions'), [
+          var activeTable = createReviewTable(t('admin_sessions_active_caption', 'Active administrator sessions'), [
             t('admin_sessions_admin', 'Admin'),
             t('admin_sessions_client', 'Client'),
             t('admin_sessions_started', 'Started'),
@@ -134,6 +131,7 @@
             row.append(actionCell);
             activeTable.body.append(row);
           });
+          context.appendRecordTable(activeTable.wrap, activeTable.table, 'sessions');
           results.append(activeTable.wrap);
         }
 
@@ -147,7 +145,7 @@
           results.append(emptyRecent);
           return;
         }
-        var recentTable = createReviewTable('logins', t('admin_sessions_recent_caption', 'Recent administrator logins'), [
+        var recentTable = createReviewTable(t('admin_sessions_recent_caption', 'Recent administrator logins'), [
           t('admin_sessions_admin', 'Admin'),
           t('admin_sessions_client', 'Client'),
           t('admin_sessions_network_id', 'Network ID'),
@@ -165,6 +163,7 @@
           ]);
           recentTable.body.append(row);
         });
+        context.appendRecordTable(recentTable.wrap, recentTable.table, 'logins');
         results.append(recentTable.wrap);
       }
 
@@ -343,7 +342,7 @@
         return known ? t(known[1], known[2]) : (identifierLabel(rawAction) || rawAction);
       }
 
-      function renderAuditRows(root, data) {
+      function renderAuditRows(root, data, filters, limit) {
         var results = root.querySelector('[data-admin-audit-results]');
         if (!results) return;
         results.replaceChildren();
@@ -351,7 +350,7 @@
         var matched = Number(data?.page?.matched ?? rows.length);
         var summary = document.createElement('p');
         summary.className = 'admin-app__muted';
-        summary.textContent = t('admin_audit_summary', '%{count} matching events. Sensitive event payloads are excluded.', { count: formatNumber(matched) });
+        summary.textContent = t('admin_audit_summary', 'Sensitive event payloads are excluded.');
         results.append(summary);
         var statusHelp = createProductLabelRow(
           t('admin_audit_status', 'Status / changes'),
@@ -367,13 +366,14 @@
           results.append(truncated);
         }
         if (!rows.length) {
+          context.setTableRowCount(root, 'audit', 0);
           var empty = document.createElement('p');
           empty.className = 'admin-app__muted';
           empty.textContent = t('admin_audit_empty', 'No matching audit events.');
           results.append(empty);
           return;
         }
-        var auditTable = createReviewTable(null, t('admin_audit_caption', 'Administrator audit events'), [
+        var auditTable = createReviewTable(t('admin_audit_caption', 'Administrator audit events'), [
           t('admin_audit_time', 'Time'), t('admin_audit_action', 'Action'), t('admin_audit_admin', 'Admin'),
           t('admin_audit_target', 'Target'), t('admin_audit_status', 'Status / changes')
         ]);
@@ -397,28 +397,43 @@
           }
           auditTable.body.append(row);
         });
+        auditTable.wrap.append(auditTable.table);
         results.append(auditTable.wrap);
+        context.appendTablePager(results, auditTable.table, 'audit', {
+          headerRoot: root,
+          total: matched,
+          limit: limit,
+          loadRemaining: function(next) { loadAuditReview(root, filters, next); }
+        });
       }
 
       var auditRequest;
 
-      async function loadAuditReview(root) {
+      async function loadAuditReview(root, filters, expandedLimit) {
         if (!(root instanceof HTMLElement)) return;
+        filters ??= auditQuery(root);
         var status = root.querySelector('[data-admin-audit-status]');
         if (auditRequest) auditRequest.abort();
         var controller = new AbortController();
         auditRequest = controller;
+        if (!expandedLimit) {
+          root.querySelector('[data-admin-audit-results]').replaceChildren();
+          context.setTableRowCount(root, 'audit');
+        }
+        var more = root.querySelector('[aria-controls="admin-record-table-audit"]');
+        if (more) more.disabled = true;
         context.setLoadingText(status, t('admin_audit_loading', 'Loading audit events...'));
         try {
-          var query = new URLSearchParams(auditQuery(root));
-          query.set('limit', context.tableRowLimit('audit'));
+          var query = new URLSearchParams(filters);
+          query.set('limit', expandedLimit ? 'all' : context.tableRowLimit('audit'));
           var data = await requestJson('/admin/audit?' + query, { method: 'GET', signal: controller.signal });
           if (controller.signal.aborted) return;
-          renderAuditRows(root, data);
+          renderAuditRows(root, data, filters, expandedLimit);
           setText(status, '');
           root.dataset.adminAuditState = 'loaded';
         } catch (error) {
           if (controller.signal.aborted) return;
+          if (more) more.disabled = false;
           logger.error('Failed to load audit events', error);
           setText(status, t('admin_audit_load_failed', 'Unable to load audit events.'));
           root.dataset.adminAuditState = 'failed';

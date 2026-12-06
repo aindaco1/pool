@@ -142,6 +142,7 @@
   var selectedCampaignSettingsSlug = sanitizedAdminStateValue(adminDashboardState.campaignSlug);
   var selectedCampaignSettingsSubtabs = normalizedAdminStateMap(adminDashboardState.campaignSubtabs);
   var tableRowChoices = ['25', '50', '100', 'all'];
+  var tablePagers = new WeakMap();
   var campaignSelects = [
     { select: supporterCampaign, key: 'supporters', all: 'filter_all' },
     { select: reportCampaign, key: 'reports', all: 'filter_all' },
@@ -1619,6 +1620,8 @@
     if (!window.PoolAdminSettingsReview?.create) return null;
     adminSettingsReviewApi = window.PoolAdminSettingsReview.create({
       appendRecordTable: appendRecordTable,
+      appendTablePager: appendTablePager,
+      setTableRowCount: setTableRowCount,
       tableRowControl: tableRowControl,
       tableRowLimit: tableRowLimit,
       rememberCampaignFilter: rememberCampaignFilter,
@@ -6771,6 +6774,7 @@
     });
     tbody.append.apply(tbody, rows);
     updateAnalyticsSortIndicators(table);
+    tablePagers.get(table)?.();
   }
 
   function appendAnalyticsHeader(row, labels) {
@@ -6907,11 +6911,12 @@
     var tableHeading = document.getElementById('admin-analytics-table-heading');
     var tableResults = document.getElementById('admin-analytics-table-results');
     tableResults.replaceChildren();
-    tableHeading.hidden = data?.scope !== 'portfolio' || !campaigns.length;
+    tableHeading.hidden = data?.scope !== 'portfolio';
     if (tableHeading.hidden) return;
-    tableHeading.querySelector('.admin-analytics__row-count').textContent = t('analytics_campaign_rows', '%{count} campaigns', {
-      count: formatNumber(campaigns.length)
-    });
+    if (!campaigns.length) {
+      setTableRowCount(tableHeading, 'analytics', 0);
+      return;
+    }
     var wrap = document.createElement('div');
     wrap.className = 'admin-analytics__table-wrap';
     var table = document.createElement('table');
@@ -6966,7 +6971,6 @@
     });
     table.append(caption, thead, tbody);
     sortAnalyticsRows(table);
-    table.dataset.rowLimit = tableRowLimit('analytics');
     wrap.append(table);
     var actions = document.createElement('div');
     actions.className = 'admin-analytics__table-actions';
@@ -6975,6 +6979,7 @@
     exportButton.className = 'btn btn--secondary';
     exportButton.textContent = t('analytics_export_csv', 'Export CSV');
     exportButton.addEventListener('click', exportVisibleAnalyticsCsv);
+    appendTablePager(actions, table, 'analytics');
     actions.append(exportButton);
     tableResults.append(wrap, actions);
   }
@@ -10138,8 +10143,8 @@
   function renderPreviewRowControl(id, results, key) {
     document.getElementById(id)?.replaceChildren(
       tableRowControl(key, function(value) {
-        var table = results?.querySelector('table[data-row-limit]');
-        if (table) table.dataset.rowLimit = value;
+        var table = results?.querySelector('#admin-record-table-' + key);
+        tablePagers.get(table)?.(value);
       })
     );
   }
@@ -10182,6 +10187,7 @@
     });
     tbody.append.apply(tbody, rows);
     updateReportSortIndicators(table);
+    tablePagers.get(table)?.();
   }
 
   function appendReportHeader(row, header) {
@@ -10213,18 +10219,12 @@
     if (!reportPreviewRoot) return;
     reportPreviewRoot.replaceChildren();
 
-    var summary = document.createElement('p');
-    summary.className = 'admin-reports__summary admin-app__muted';
-    summary.textContent = t('report_row_count', '%{count} rows', {
-      count: formatNumber(data?.rowCount)
-    });
-    reportPreviewRoot.append(summary);
-
     var header = Array.isArray(data?.header) ? data.header : [];
     var rows = Array.isArray(data?.rows)
       ? data.rows
       : Array.isArray(data?.previewRows) ? data.previewRows : [];
     if (!header.length || !rows.length) {
+      setTableRowCount(document, reportTableKey(), 0);
       var empty = document.createElement('p');
       empty.className = 'admin-app__muted';
       empty.textContent = t('report_empty', 'No report rows are available for this preview.');
@@ -10252,15 +10252,17 @@
     });
     table.append(caption, thead, tbody);
     sortReportRows(table);
-    table.dataset.rowLimit = tableRowLimit(reportTableKey());
     wrap.append(table);
     reportPreviewRoot.append(wrap);
+    appendTablePager(reportPreviewRoot, table, reportTableKey());
   }
 
   async function loadReportPreview() {
     var requestId = ++reportPreviewRequestId;
     clearResultsForLoad(reportPreviewRoot);
+    setTableRowCount(document, reportTableKey());
     if (!currentCampaigns.length) {
+      setTableRowCount(document, reportTableKey(), 0);
       setText(reportStatus, t('no_campaigns', 'No campaigns are available for this admin account.'));
       return;
     }
@@ -10480,9 +10482,8 @@
   function visibleAnalyticsCsv() {
     var table = analyticsRoot?.querySelector('.admin-analytics__table');
     if (!table) return '';
-    var limit = Number(table.dataset.rowLimit) || Infinity;
     var rows = Array.from(table.querySelectorAll('tr')).filter(function(row) {
-      return row.parentElement === table.tHead || row.sectionRowIndex < limit;
+      return !row.hidden;
     }).map(function(row) {
       return Array.from(row.querySelectorAll('th, td')).map(function(cell) {
         return csvCell(cell.dataset.exportLabel || cell.textContent);
@@ -10598,6 +10599,12 @@
   }
 
   function tableRowControl(key, onChange) {
+    var header = document.createElement('div');
+    header.className = 'admin-table-header';
+    var count = document.createElement('span');
+    count.className = 'admin-app__muted';
+    count.dataset.tableCount = key;
+    count.setAttribute('role', 'status');
     var group = document.createElement('div');
     group.className = 'admin-table-rows';
     group.dataset.tableRows = key;
@@ -10622,12 +10629,61 @@
       });
       group.append(button);
     });
-    return group;
+    header.append(count, group);
+    return header;
+  }
+
+  function setTableRowCount(root, key, shown, total = shown) {
+    var node = root.querySelector('[data-table-count="' + key + '"]');
+    if (!node) return;
+    node.setAttribute('aria-busy', String(shown == null));
+    if (shown == null) return;
+    var count = { count: formatNumber(total) };
+    var text;
+    if (key === 'analytics') {
+      text = total === 1 ? t('table_one_campaign', '1 campaign') : t('analytics_campaign_rows', '%{count} campaigns', count);
+    } else if (key === 'supporters') {
+      text = total === 1 ? t('table_one_supporter', '1 supporter') : t('table_supporter_count', '%{count} supporters', count);
+    } else {
+      text = total === 1 ? t('table_one_row', '1 row') : t('report_row_count', '%{count} rows', count);
+    }
+    if (shown > 0 && shown < total) {
+      text = t('table_visible_range', '1–%{shown} of %{total}', { shown: formatNumber(shown), total: text });
+    }
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function appendTablePager(container, table, key, options = {}) {
+    var rows = table.tBodies[0].rows;
+    var total = options.total ?? rows.length;
+    var limit = options.limit ?? tableRowLimit(key);
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn btn--secondary btn--small';
+    more.textContent = t('load_more', 'Load more');
+    table.id = 'admin-record-table-' + key;
+    more.setAttribute('aria-controls', table.id);
+
+    function render(value = limit) {
+      limit = value;
+      var visible = Number(value) || Infinity;
+      Array.from(rows).forEach(function(row, index) { row.hidden = index >= visible; });
+      setTableRowCount(options.headerRoot || document, key, Math.min(rows.length, visible), total);
+      more.hidden = visible >= total;
+    }
+    more.addEventListener('click', function() {
+      var next = Number(limit) + Number(tableRowLimit(key));
+      if (next > rows.length && rows.length < total) options.loadRemaining(next);
+      else render(next);
+    });
+    tablePagers.set(table, render);
+    container.append(more);
+    render();
   }
 
   function appendRecordTable(container, table, key) {
-    table.dataset.rowLimit = tableRowLimit(key);
-    container.append(tableRowControl(key, function(value) { table.dataset.rowLimit = value; }), table);
+    container.append(tableRowControl(key, function(value) { tablePagers.get(table)(value); }), table);
+    appendTablePager(container, table, key, { headerRoot: container });
   }
 
   function supporterQueryParams(cursor) {
@@ -10651,6 +10707,7 @@
 
     var supporters = Array.isArray(data?.supporters) ? data.supporters : [];
     if (!append && supporters.length === 0) {
+      setTableRowCount(document, 'supporters', 0);
       var empty = document.createElement('p');
       empty.className = 'admin-app__muted';
       empty.textContent = t('supporters_empty', 'No supporters match these filters.');
@@ -10702,6 +10759,7 @@
       tbody.append(row);
     });
     sortSupporterRows(table);
+    setTableRowCount(document, 'supporters', tbody.rows.length, data?.page?.matched);
   }
 
   async function loadSupporters(options) {
@@ -10711,8 +10769,12 @@
     var append = options?.append === true;
     var cursor = append ? supporterNextCursor : 0;
     if (supportersNext) supportersNext.hidden = true;
-    if (!append) clearResultsForLoad(supportersRoot);
+    if (!append) {
+      clearResultsForLoad(supportersRoot);
+      setTableRowCount(document, 'supporters');
+    }
     if (!currentCampaigns.length) {
+      setTableRowCount(document, 'supporters', 0);
       setText(supportersStatus, t('no_campaigns', 'No campaigns are available for this admin account.'));
       return;
     }
@@ -10923,7 +10985,7 @@
     });
   }
 
-  renderPreviewRowControl('admin-analytics-row-control', analyticsRoot, 'analytics');
+  renderPreviewRowControl('admin-analytics-table-heading', analyticsRoot, 'analytics');
   renderReportRowControl();
   [reportCampaign, reportType].forEach(function(control) {
     if (!control) return;

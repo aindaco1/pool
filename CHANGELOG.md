@@ -4,6 +4,12 @@
 
 ## 1.3.0 — 2026-12-05
 
+### Dashboard update after the original tag
+
+The matching count and **Rows** selector share one header across the dashboard, including the pledge and fulfillment report previews. With 40 matches, the default view shows **1–25 of 40 rows**. **Load more** adds the next batch at the selected size. Once all matches are visible, the header shows **40 rows**. Each table keeps its saved size for the next visit.
+
+The original v1.3.0 source archive identifies commit `179449f`. The revised release notes also cover the dashboard update. [Dashboard update in PR #141](https://github.com/aindaco1/pool/pull/141)
+
 ### Campaigns and supporters
 
 - Campaign pages reveal each stretch goal when live funding reaches the preceding public threshold. The compact layout shows its amount, reached status, and full description. Descriptions use the campaign body size and preserve paragraph breaks on desktop, tablet, and mobile.
