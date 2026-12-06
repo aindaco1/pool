@@ -1,3 +1,5 @@
+import { readKvJsonBatch } from './kv.js';
+import { bundledAdminSource } from './admin-source-blobs.js';
 import { campaignChannel } from '../../shared/dust-wave-platform/packages/worker-core/src/campaign-channel.js';
 import { activePledges, fundingAmounts, recordPledgeNotice, prepareMilestoneDispatches, processPledgeNotifications, scheduleMilestoneDispatch } from './pledge-notifications.js';
 import { base64Encode } from '../../shared/dust-wave-platform/packages/worker-core/src/crypto.js';
@@ -12287,11 +12289,26 @@ async function readCampaignBatches(campaigns, read) {
   return results;
 }
 
-async function handleAdminDashboardSummary(request, env) {
-  const auth = await requireAdminSession(request, env, 'campaign:read');
-  if (!auth.ok) return auth.response;
+// Report only elapsed phase durations on these authenticated, no-store responses.
+function dashboardReadTimer(env) {
+  const phases = [];
+  let previous = Date.now();
+  return (phase) => {
+    const now = Date.now();
+    phases.push(`${phase};dur=${now - previous}`);
+    previous = now;
+    return { 'Server-Timing': phases.join(', '), 'Timing-Allow-Origin': getAllowedOrigin(env, false) };
+  };
+}
 
-  const [campaigns, adminUsers] = await Promise.all([getAdminCampaigns(env), getEffectiveAdminUsers(env)]);
+async function handleAdminDashboardSummary(request, env) {
+  const timing = dashboardReadTimer(env);
+  const auth = await requireAdminSession(request, env, 'campaign:read', { includeAdminUsers: true });
+  if (!auth.ok) return auth.response;
+  timing('auth');
+
+  const campaigns = await getAdminCampaigns(env);
+  timing('catalog');
   const allowedCampaigns = (campaigns || []).filter((campaign) => (
     auth.user.role === 'super_admin' ||
     auth.user.campaignSlugs.includes(String(campaign?.slug || ''))
@@ -12305,7 +12322,11 @@ async function handleAdminDashboardSummary(request, env) {
     pledgeCount: 0
   };
 
-  const statsByCampaign = await readCampaignBatches(allowedCampaigns, campaign => getCampaignStats(env, campaign.slug));
+  const statsByCampaign = [];
+  for (let start = 0; start < allowedCampaigns.length; start += 100) {
+    const keys = allowedCampaigns.slice(start, start + 100).map(campaign => `stats:${campaign.slug}`);
+    statsByCampaign.push(...await readKvJsonBatch(env.PLEDGES, keys));
+  }
   for (const [index, campaign] of allowedCampaigns.entries()) {
     const stats = statsByCampaign[index];
     const pledgedAmount = Number(stats?.pledgedAmount || 0);
@@ -12329,7 +12350,7 @@ async function handleAdminDashboardSummary(request, env) {
       percentFunded: goalAmount > 0
         ? Math.round((pledgedAmount / (goalAmount * 100)) * 100)
         : 0,
-      runnerReportConfigured: campaignRunnerReportRecipients(campaign, adminUsers).length > 0
+      runnerReportConfigured: campaignRunnerReportRecipients(campaign, auth.adminUsers).length > 0
     });
   }
 
@@ -12339,7 +12360,7 @@ async function handleAdminDashboardSummary(request, env) {
     campaigns: campaignSummaries,
     writeBudget: adminWriteBudget({ readOnly: true, kvWritesExpected: 0 }),
     generatedAt: new Date().toISOString()
-  }, 200, env);
+  }, 200, env, timing('stats'));
 }
 
 function stringifyAdminSettingValue(value) {
@@ -13289,7 +13310,7 @@ async function getAdminCampaignPreviewAccessCampaign(env, campaignSlug) {
   return draft ? mergeAdminCampaignAuthoring(campaign, draft) : campaign;
 }
 
-async function getUnpublishedAdminCampaigns(env, publicCatalog) {
+async function getUnpublishedAdminCampaigns(env, publicCatalog, directory) {
   if (isLocalAdminRepoWritesEnabled(env)) {
     const campaigns = [];
     const files = await listLocalAdminCampaignMarkdownFiles(env);
@@ -13321,7 +13342,7 @@ async function getUnpublishedAdminCampaigns(env, publicCatalog) {
     return cachedUnpublishedAdminCampaigns;
   }
   const [listed, catalog] = await Promise.all([
-    listGitHubDirectory(env, '_campaigns', { quiet: true }),
+    directory || listGitHubDirectory(env, '_campaigns', { quiet: true }),
     publicCatalog || getCampaigns(env)
   ]);
   if (!listed.ok) return [];
@@ -13336,7 +13357,7 @@ async function getUnpublishedAdminCampaigns(env, publicCatalog) {
     .slice(0, 100)
     .filter((entry) => !entry.sha || publishedRevisions.get(entry.path) !== entry.sha);
   const sourceCampaigns = await readCampaignBatches(markdownFiles, async (entry) => {
-    const file = await getGitHubTextFile(env, entry.path);
+    const file = bundledAdminSource(entry.path, entry) || await getGitHubTextFile(env, entry.path);
     if (!file.ok) return null;
     return normalizeAdminCampaignFromMarkdown(file.content, { path: entry.path, sha: file.sha || entry.sha });
   });
@@ -13347,11 +13368,11 @@ async function getUnpublishedAdminCampaigns(env, publicCatalog) {
   return campaigns;
 }
 
-async function getAdminCampaigns(env) {
+async function getAdminCampaigns(env, directory) {
   const publicCatalog = getCampaigns(env);
   const [{ campaigns }, unpublishedCampaigns] = await Promise.all([
     publicCatalog,
-    getUnpublishedAdminCampaigns(env, publicCatalog)
+    getUnpublishedAdminCampaigns(env, publicCatalog, directory)
   ]);
   const bySlug = new Map();
   for (const campaign of Array.isArray(campaigns) ? campaigns : []) {
@@ -14048,33 +14069,51 @@ async function handleAdminPlanUsage(request, env) {
 }
 
 async function handleAdminSettings(request, env) {
-  const auth = await requireAdminSession(request, env, 'campaign:read');
+  const timing = dashboardReadTimer(env);
+  const auth = await requireAdminSession(request, env, 'campaign:read', { includeAdminUsers: true });
   if (!auth.ok) return auth.response;
+  timing('auth');
 
-  const [campaigns, addOns, adminUsers] = await Promise.all([
-    getAdminCampaigns(env),
-    auth.user.role === 'super_admin' ? getAddOns(env) : Promise.resolve(null),
-    getEffectiveAdminUsers(env)
+  const working = new URL(request.url).searchParams.get('working') === 'true';
+  const github = working && env.GITHUB_TOKEN && !isLocalAdminRepoWritesEnabled(env);
+  const list = directory => listGitHubDirectory(env, directory, { quiet: true });
+  const liveListing = github ? list('_campaigns') : null;
+  const [campaigns, addOns, liveFiles, draftFiles] = await Promise.all([
+    getAdminCampaigns(env, liveListing),
+    auth.user.role === 'super_admin' ? getAddOns(env) : null,
+    liveListing,
+    github ? list('_campaign_drafts') : null
   ]);
+  const { adminUsers } = auth;
+  timing('catalog');
   const allowedCampaigns = (campaigns || []).filter((campaign) => (
     auth.user.role === 'super_admin' ||
     auth.user.campaignSlugs.includes(String(campaign?.slug || ''))
   ));
-
-  const working = new URL(request.url).searchParams.get('working') === 'true';
-  const campaignSections = [];
-  for (const campaign of allowedCampaigns) {
-    const state = working ? await readAdminCampaignWorkingCopy(env, campaign.slug) : null;
-    if (state && !state.ok) return privateJsonResponse(state, state.status || 502, env);
-    campaignSections.push({
+  const directory = new Map();
+  for (const [name, result] of [['_campaigns', liveFiles], ['_campaign_drafts', draftFiles]]) {
+    // GitHub's Contents API caps a directory listing at 1,000 entries.
+    if (result?.ok && result.entries.length < 1000) {
+      directory.set(name, new Map(result.entries.map(entry => [entry.path, entry])));
+    }
+  }
+  const states = working
+    ? await readCampaignBatches(allowedCampaigns, campaign => readAdminCampaignWorkingCopy(env, campaign.slug, directory))
+    : [];
+  const failure = states.find(state => !state.ok);
+  if (failure) return privateJsonResponse(failure, failure.status || 502, env);
+  timing('sources');
+  const campaignSections = allowedCampaigns.map((campaign, index) => {
+    const state = states[index];
+    return {
       ...campaignSettingsSection(state ? mergeAdminCampaignAuthoring(state.live, state.campaign) : campaign, env, {
         canArchiveCampaigns: auth.user.role === 'super_admin',
         publicCampaign: state?.live || campaign,
         adminUsers
       }),
       ...(state ? { workingCopy: adminCampaignWorkingCopyStatus(state) } : {})
-    });
-  }
+    };
+  });
   const sections = [];
   const canonicalSiteBase = env.CANONICAL_SITE_BASE || env.SITE_BASE;
   const canonicalWorkerBase = env.CANONICAL_WORKER_BASE || env.WORKER_BASE;
@@ -14233,7 +14272,7 @@ async function handleAdminSettings(request, env) {
     campaigns: campaignSections,
     writeBudget: adminReadBudget(),
     generatedAt: new Date().toISOString()
-  }, 200, env);
+  }, 200, env, timing('sections'));
 }
 
 function normalizeAdminUserCampaigns(value) {
@@ -19988,7 +20027,14 @@ async function adminCampaignAuthoringHash(campaign) {
   }));
 }
 
-async function readAdminCampaignSource(env, path) {
+async function readAdminCampaignSource(env, path, directory) {
+  const entries = directory?.get(path.split('/')[0]);
+  if (entries) {
+    const entry = entries.get(path);
+    if (!entry && path.startsWith('_campaign_drafts/')) return { ok: false, status: 404 };
+    const file = bundledAdminSource(path, entry);
+    if (file) return file;
+  }
   const file = isLocalAdminRepoWritesEnabled(env)
     ? await readLocalAdminTextFile(env, path)
     : await getGitHubTextFile(env, path, { allowMissing: path.startsWith('_campaign_drafts/') });
@@ -20001,10 +20047,10 @@ async function writeAdminCampaignSource(env, path, content, message, sha) {
   return putLocalAdminTextFile(env, path, content, { overwrite: Boolean(sha), expectedSha: sha || '' });
 }
 
-async function readAdminCampaignWorkingCopy(env, slug) {
-  const liveFile = await readAdminCampaignSource(env, getAdminCampaignMarkdownPath(slug));
+async function readAdminCampaignWorkingCopy(env, slug, directory) {
+  const liveFile = await readAdminCampaignSource(env, getAdminCampaignMarkdownPath(slug), directory);
   if (!liveFile.ok) return liveFile;
-  const draftFile = await readAdminCampaignSource(env, adminCampaignDraftPath(slug));
+  const draftFile = await readAdminCampaignSource(env, adminCampaignDraftPath(slug), directory);
   if (!draftFile.ok && draftFile.status !== 404) return draftFile;
   const live = normalizeAdminCampaignFromMarkdown(liveFile.content, { path: getAdminCampaignMarkdownPath(slug), sha: liveFile.sha });
   const campaign = draftFile.ok
@@ -20014,7 +20060,7 @@ async function readAdminCampaignWorkingCopy(env, slug) {
     return { ok: false, status: 422, error: 'Campaign source could not be read. Existing data has been left untouched.' };
   }
   const liveHash = await adminCampaignAuthoringHash(live);
-  const draftHash = await adminCampaignAuthoringHash(campaign);
+  const draftHash = campaign === live ? liveHash : await adminCampaignAuthoringHash(campaign);
   return {
     ok: true, liveFile, draftFile, live, campaign, liveHash, draftHash,
     revision: `${draftFile.ok ? 'draft' : 'live'}:${draftFile.ok ? draftFile.sha : liveFile.sha}`,

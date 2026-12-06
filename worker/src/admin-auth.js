@@ -1,3 +1,4 @@
+import { readKvJsonBatch } from './kv.js';
 import { getAllowedOrigin, isValidEmail, SECURITY_HEADERS } from './validation.js';
 import { sendAdminLoginEmail } from './email.js';
 import { getTurnstileSecret, shouldBypassTurnstile, verifyTurnstile } from './turnstile.js';
@@ -94,6 +95,10 @@ export function getConfiguredAdminUsers(env) {
 export async function getStoredAdminUsers(env) {
   if (!env?.PLEDGES) return null;
   const stored = await env.PLEDGES.get(ADMIN_USERS_KV_KEY, { type: 'json' });
+  return normalizeStoredAdminUsers(stored);
+}
+
+function normalizeStoredAdminUsers(stored) {
   if (!stored) return null;
   const users = Array.isArray(stored) ? stored : stored.users;
   if (!Array.isArray(users)) return null;
@@ -101,8 +106,8 @@ export async function getStoredAdminUsers(env) {
   return normalized.length ? normalized : null;
 }
 
-export async function getEffectiveAdminUsers(env) {
-  const storedUsers = await getStoredAdminUsers(env);
+export async function getEffectiveAdminUsers(env, directory) {
+  const storedUsers = directory === undefined ? await getStoredAdminUsers(env) : directory;
   if (storedUsers?.length) return storedUsers;
 
   const configuredUsers = getConfiguredAdminUsers(env);
@@ -356,11 +361,11 @@ async function getStoredAdminUser(env, email) {
   return env.PLEDGES.get(key, { type: 'json' });
 }
 
-async function resolveAdminUser(env, email) {
+async function resolveAdminUser(env, email, storedList) {
   const normalizedEmail = normalizeEmail(email);
   if (!isValidEmail(normalizedEmail)) return null;
 
-  const storedUsers = await getStoredAdminUsers(env);
+  const storedUsers = storedList === undefined ? await getStoredAdminUsers(env) : storedList;
   if (storedUsers?.length) {
     const storedUser = storedUsers.find((user) => user.email === normalizedEmail);
     if (storedUser) return storedUser;
@@ -594,7 +599,10 @@ export async function requireAdminSession(request, env, permission = 'campaign:r
   }
 
   const sessionId = await sha256Hex(sessionToken);
-  const session = await env.PLEDGES.get(`admin-session:${sessionId}`, { type: 'json' });
+  const sessionKey = `admin-session:${sessionId}`;
+  const [session, directory] = options.includeAdminUsers
+    ? await readKvJsonBatch(env.PLEDGES, [sessionKey, ADMIN_USERS_KV_KEY])
+    : [await env.PLEDGES.get(sessionKey, { type: 'json' })];
   if (!session?.email || !session?.expiresAt || new Date(session.expiresAt).getTime() <= Date.now()) {
     return { ok: false, response: privateAdminJsonResponse({ error: 'Unauthorized' }, 401, env) };
   }
@@ -608,7 +616,8 @@ export async function requireAdminSession(request, env, permission = 'campaign:r
     }
   }
 
-  const user = await resolveAdminUser(env, session.email);
+  const storedUsers = options.includeAdminUsers ? normalizeStoredAdminUsers(directory) : undefined;
+  const user = await resolveAdminUser(env, session.email, storedUsers);
   if (!user) {
     return { ok: false, response: privateAdminJsonResponse({ error: 'Unauthorized' }, 401, env) };
   }
@@ -627,6 +636,7 @@ export async function requireAdminSession(request, env, permission = 'campaign:r
   return {
     ok: true,
     user: publicUser(user),
+    ...(options.includeAdminUsers ? { adminUsers: await getEffectiveAdminUsers(env, storedUsers) } : {}),
     session,
     sessionId,
     csrfToken: session.csrfToken

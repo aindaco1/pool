@@ -122,7 +122,11 @@ When changing cart or checkout loading, verify with browser network tools that a
 
 ## Admin Read Budget
 
-On a cold dashboard read, the Worker compares each campaign Markdown path and Git blob SHA from the GitHub directory listing with the published campaign catalog. Matching public files need no extra content request. Changed files, private projects, and older catalog entries without a fingerprint still take the source-reading path. The Worker reads up to four files or allowed campaign statistics at a time and preserves campaign order. Settings reuses the user list already loaded for the request.
+Summary and Settings resolve the current session and admin directory in one KV bulk read. Summary reads the permitted campaign totals in batches of up to 100 keys. The browser omits the JSON content type on bodyless requests so these credentialed reads can avoid a CORS preflight.
+
+For the campaign editor, Settings lists the live and draft GitHub directories in parallel. The private Worker build includes up to 512 KiB of campaign Markdown indexed by Git blob SHA. A current listing must identify the requested file and match that SHA before the Worker uses its bundled content. New or changed files fall back to GitHub. Local authoring reads the working tree, and save and publish continue to check current source revisions. The public site excludes the Worker and draft directories.
+
+To diagnose an authenticated load, inspect the **Server-Timing** header on the two successful GET requests. Both report milliseconds for authorization and catalog reads. Summary also reports statistics, while Settings reports working-copy resolution and section assembly. The browser’s network duration includes connection and transfer time. The seven-day release audit still uses the sampled Worker histogram.
 
 The admin dashboard keeps normal browsing read-only and bounded. Reports, supporters, analytics attribution, abandoned-checkout health, Blast dry runs, and similar campaign views use existing `campaign-pledges:<slug>` projections or small aggregate state instead of KV namespace scans. Media-library picker loads read GitHub directories and do not create KV state.
 

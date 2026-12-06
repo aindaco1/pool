@@ -929,7 +929,7 @@
   }
 
   async function requestJson(path, options) {
-    var headers = Object.assign({ 'Content-Type': 'application/json' }, options?.headers || {});
+    var headers = Object.assign(options?.body == null ? {} : { 'Content-Type': 'application/json' }, options?.headers || {});
     if (currentCsrf && options?.method && options.method !== 'GET') {
       headers['x-pool-admin-csrf'] = currentCsrf;
     }
