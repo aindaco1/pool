@@ -50,6 +50,7 @@
   var reportDownload = document.getElementById('admin-report-download');
   var reportStatus = document.getElementById('admin-report-status');
   var reportPreviewRoot = document.getElementById('admin-report-preview');
+  var reportPreviewRequestId = 0;
   var reportSort = { index: -1, direction: 'asc' };
   var inventorySection = document.getElementById('admin-inventory-section');
   var inventoryLoad = document.getElementById('admin-inventory-load');
@@ -253,13 +254,19 @@
 
   function normalizedAdminDashboardState(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    var tableRows = normalizedAdminStateMap(value.tableRows);
+    if (tableRows.reports) {
+      tableRows['report-pledge'] ||= tableRows.reports;
+      tableRows['report-fulfillment'] ||= tableRows.reports;
+      delete tableRows.reports;
+    }
     return {
       tab: sanitizedAdminStateValue(value.tab),
       settingsSection: sanitizedAdminStateValue(value.settingsSection),
       campaignSlug: sanitizedAdminStateValue(value.campaignSlug),
       campaignSubtab: sanitizedAdminStateValue(value.campaignSubtab),
       campaignFilters: normalizedAdminStateMap(value.campaignFilters, true),
-      tableRows: normalizedAdminStateMap(value.tableRows),
+      tableRows: tableRows,
       campaignSubtabs: normalizedAdminStateMap(value.campaignSubtabs)
     };
   }
@@ -10101,6 +10108,19 @@
     return params;
   }
 
+  function reportTableKey() {
+    return 'report-' + (reportType?.value || 'pledge');
+  }
+
+  function renderReportRowControl() {
+    document.getElementById('admin-report-row-control')?.replaceChildren(
+      tableRowControl(reportTableKey(), function(value) {
+        var table = reportPreviewRoot?.querySelector('table');
+        if (table) table.dataset.rowLimit = value;
+      })
+    );
+  }
+
   function reportSortValue(value) {
     var normalized = String(value ?? '').trim();
     var numeric = Number(normalized.replace(/[$,%\s,]+/g, ''));
@@ -10209,23 +10229,27 @@
     });
     table.append(caption, thead, tbody);
     sortReportRows(table);
-    appendRecordTable(wrap, table, 'reports');
+    table.dataset.rowLimit = tableRowLimit(reportTableKey());
+    wrap.append(table);
     reportPreviewRoot.append(wrap);
   }
 
   async function loadReportPreview() {
+    var requestId = ++reportPreviewRequestId;
+    reportPreviewRoot?.replaceChildren();
     if (!currentCampaigns.length) {
-      if (reportPreviewRoot) reportPreviewRoot.replaceChildren();
-      setText(reportStatus, currentCampaigns.length ? '' : t('no_campaigns', 'No campaigns are available for this admin account.'));
+      setText(reportStatus, t('no_campaigns', 'No campaigns are available for this admin account.'));
       return;
     }
 
     setText(reportStatus, t('loading_report_preview', 'Building report preview...'));
     try {
       var data = await requestJson('/admin/reports/campaign-runner/preview?' + reportQueryParams().toString(), { method: 'GET' });
+      if (requestId !== reportPreviewRequestId) return;
       renderReportPreview(data);
       setText(reportStatus, '');
     } catch (error) {
+      if (requestId !== reportPreviewRequestId) return;
       logger.error('Failed to load report preview', error);
       setText(reportStatus, error?.data?.code === 'campaign_index_required'
         ? t('report_index_required', 'This campaign needs its pledge index rebuilt before report previews.')
@@ -10874,9 +10898,11 @@
     });
   }
 
+  renderReportRowControl();
   [reportCampaign, reportType].forEach(function(control) {
     if (!control) return;
     control.addEventListener('change', function() {
+      if (control === reportType) renderReportRowControl();
       reportSort.index = -1;
       reportSort.direction = 'asc';
       loadReportPreview();

@@ -484,8 +484,10 @@ Reports can preview and download standard CSV exports for the campaigns the sign
 
 Supported report types:
 
-- pledge report
+- daily pledge report
 - fulfillment report
+
+The **Rows** buttons sit below the campaign and report-type filters. Each report remembers its own choice of **25**, **50**, **100**, or **All**, including when the preview is empty. **Download CSV** includes every matching row.
 
 The browser report UI is download-oriented. It does not need manual email-send or mark-as-sent controls.
 

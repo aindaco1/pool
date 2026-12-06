@@ -2288,7 +2288,7 @@ test.describe('Admin Dashboard', () => {
     await expect(page.locator('#admin-supporters-status')).toBeEmpty();
   });
 
-  test('applies the report row limit after sorting and remembers it', async ({ page }) => {
+  test('limits and sorts the full preview and remembers each report’s row count', async ({ page }) => {
     await signInWithMagicToken(page);
     await allowSessionReload(page);
     const records = Array.from({ length: 115 }, (_, index) => [String(index).padStart(3, '0')]);
@@ -2297,21 +2297,48 @@ test.describe('Admin Dashboard', () => {
     });
     await selectAdminSection(page, 'Reports');
     await page.locator('#admin-report-campaign').selectOption('hand-relations');
-    const control = page.locator('[data-table-rows="reports"]');
+    const control = page.locator('#admin-panel-reports').getByRole('group', { name: 'Rows' });
+    const type = page.locator('#admin-report-type');
     const visible = page.locator('.admin-reports__table tbody tr:visible');
     await expect(visible).toHaveCount(25);
-    for (const count of [50, 100, 115]) {
-      await control.getByRole('button', { name: count === 115 ? 'All' : String(count) }).click();
-      await expect(visible).toHaveCount(count);
+    for (const report of ['pledge', 'fulfillment']) {
+      await type.selectOption(report);
+      await expect(visible).toHaveCount(25);
+      for (const count of [50, 100, 115]) {
+        await control.getByRole('button', { name: count === 115 ? 'All' : String(count), exact: true }).click();
+        await expect(visible).toHaveCount(count);
+      }
+      if (report === 'pledge') await control.getByRole('button', { name: '50', exact: true }).click();
     }
-    await control.getByRole('button', { name: '50' }).click();
     await page.reload();
+    await type.selectOption('pledge');
     await expect(visible).toHaveCount(50);
     const sort = page.locator('.admin-reports__table th button').first();
     await sort.click();
     await sort.click();
     await expect(visible.first()).toHaveText('114');
     await expect(visible.last()).toHaveText('065');
+    await type.selectOption('fulfillment');
+    await expect(visible).toHaveCount(115);
+    await expect(control.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('keeps row choices available for empty reports and preserves the previous shared preference', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('pool-admin-dashboard-state:v1', JSON.stringify({ tableRows: { reports: '100' } })));
+    await signInWithMagicToken(page);
+    await page.route(`${WORKER_BASE}/admin/reports/campaign-runner/preview?**`, route =>
+      route.fulfill({ headers: JSON_HEADERS, json: { rowCount: 0, header: ['Order'], rows: [] } })
+    );
+    await selectAdminSection(page, 'Reports');
+    await page.locator('#admin-report-campaign').selectOption('hand-relations');
+    const control = page.locator('#admin-report-row-control').getByRole('group', { name: 'Rows' });
+    for (const report of ['pledge', 'fulfillment']) {
+      await page.locator('#admin-report-type').selectOption(report);
+      await expect(page.locator('#admin-report-preview')).toContainText('No report rows');
+      await expect(control.getByRole('button', { name: '100', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await control.getByRole('button', { name: '25', exact: true }).click();
+      await expect(control.getByRole('button', { name: '25', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    }
   });
 
   test('does not restore campaign users into super-admin-only dashboard tabs', async ({ page }) => {
