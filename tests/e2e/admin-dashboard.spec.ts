@@ -2240,6 +2240,12 @@ test.describe('Admin Dashboard', () => {
     await control.getByRole('button', { name: '50' }).click();
     await expect(rows).toHaveCount(50);
     await expect(count).toHaveText('1–50 of 137 supporters');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), page.locator('#admin-supporters-export').click()
+    ]);
+    const csv = fs.readFileSync((await download.path())!, 'utf8').trimEnd().split('\n');
+    expect(csv).toHaveLength(51);
+    expect(csv.at(-1)).toContain('order-49');
     await next.click();
     await expect(rows).toHaveCount(100);
     await expect(count).toHaveText('1–100 of 137 supporters');
@@ -2306,6 +2312,12 @@ test.describe('Admin Dashboard', () => {
     });
     await selectAdminSection(page, 'Reports');
     await page.locator('#admin-report-campaign').selectOption('hand-relations');
+    const exportQueries: Record<string, string>[] = [];
+    await page.route(`${WORKER_BASE}/admin/reports/campaign-runner.csv?**`, route => {
+      exportQueries.push(Object.fromEntries(new URL(route.request().url()).searchParams));
+      return route.fulfill({ headers: { ...JSON_HEADERS, 'content-type': 'text/csv' },
+        body: ['Order', ...records.map(row => row[0])].join('\n') });
+    });
     const control = page.locator('#admin-panel-reports').getByRole('group', { name: 'Rows' });
     const type = page.locator('#admin-report-type');
     const visible = page.locator('.admin-reports__table tbody tr:visible');
@@ -2316,6 +2328,11 @@ test.describe('Admin Dashboard', () => {
       await type.selectOption(report);
       await expect(visible).toHaveCount(25);
       await expect(summary).toHaveText('1–25 of 115 rows');
+      const [download] = await Promise.all([
+        page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV' }).click()
+      ]);
+      expect(exportQueries.at(-1)).toEqual({ campaignSlug: 'hand-relations', reportType: report });
+      expect(fs.readFileSync((await download.path())!, 'utf8').split('\n')).toHaveLength(116);
       await more.click();
       await expect(visible).toHaveCount(50);
       await more.click();

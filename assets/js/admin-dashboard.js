@@ -141,7 +141,7 @@
   var currentCampaignSettingsSections = [];
   var selectedCampaignSettingsSlug = sanitizedAdminStateValue(adminDashboardState.campaignSlug);
   var selectedCampaignSettingsSubtabs = normalizedAdminStateMap(adminDashboardState.campaignSubtabs);
-  var tableRowChoices = ['25', '50', '100', 'all'];
+  var tableRows = window.DustWaveAdminShellTableRows;
   var tablePagers = new WeakMap();
   var campaignSelects = [
     { select: supporterCampaign, key: 'supporters', all: 'filter_all' },
@@ -10594,63 +10594,37 @@
   }
 
   function tableRowLimit(key) {
-    var saved = adminDashboardState.tableRows?.[key];
-    return tableRowChoices.includes(saved) ? saved : '25';
+    return tableRows.normalizeSize(adminDashboardState.tableRows?.[key]);
   }
 
   function tableRowControl(key, onChange) {
-    var header = document.createElement('div');
-    header.className = 'admin-table-header';
-    var count = document.createElement('span');
-    count.className = 'admin-app__muted';
-    count.dataset.tableCount = key;
-    count.setAttribute('role', 'status');
-    var group = document.createElement('div');
-    group.className = 'admin-table-rows';
-    group.dataset.tableRows = key;
-    group.setAttribute('role', 'group');
-    var label = document.createElement('span');
-    label.id = 'admin-row-label-' + key;
-    label.textContent = t('report_rows', 'Rows');
-    group.setAttribute('aria-labelledby', label.id);
-    group.append(label);
-    tableRowChoices.forEach(function(value) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn btn--secondary btn--small';
-      button.textContent = value === 'all' ? t('table_rows_all', 'All') : value;
-      button.setAttribute('aria-pressed', String(tableRowLimit(key) === value));
-      button.addEventListener('click', function() {
-        if (tableRowLimit(key) === value) return;
+    return tableRows.createHeader(document, {
+      key: key, value: tableRowLimit(key),
+      rowsLabel: t('report_rows', 'Rows'), allLabel: t('table_rows_all', 'All'),
+      onChange: function(value) {
         writeAdminDashboardState({ tableRows: Object.assign({}, adminDashboardState.tableRows, { [key]: value }) });
-        group.querySelector('[aria-pressed="true"]').setAttribute('aria-pressed', 'false');
-        button.setAttribute('aria-pressed', 'true');
         onChange(value);
-      });
-      group.append(button);
+      }
     });
-    header.append(count, group);
-    return header;
   }
 
   function setTableRowCount(root, key, shown, total = shown) {
-    var node = root.querySelector('[data-table-count="' + key + '"]');
-    if (!node) return;
-    node.setAttribute('aria-busy', String(shown == null));
-    if (shown == null) return;
-    var count = { count: formatNumber(total) };
-    var text;
-    if (key === 'analytics') {
-      text = total === 1 ? t('table_one_campaign', '1 campaign') : t('analytics_campaign_rows', '%{count} campaigns', count);
-    } else if (key === 'supporters') {
-      text = total === 1 ? t('table_one_supporter', '1 supporter') : t('table_supporter_count', '%{count} supporters', count);
-    } else {
-      text = total === 1 ? t('table_one_row', '1 row') : t('report_row_count', '%{count} rows', count);
-    }
-    if (shown > 0 && shown < total) {
-      text = t('table_visible_range', '1–%{shown} of %{total}', { shown: formatNumber(shown), total: text });
-    }
-    if (node.textContent !== text) node.textContent = text;
+    tableRows.updateCount(root.querySelector('[data-table-count="' + key + '"]'), {
+      shown: shown, total: total,
+      formatTotal: function(value) {
+        var count = { count: formatNumber(value) };
+        if (key === 'analytics') {
+          return value === 1 ? t('table_one_campaign', '1 campaign') : t('analytics_campaign_rows', '%{count} campaigns', count);
+        }
+        if (key === 'supporters') {
+          return value === 1 ? t('table_one_supporter', '1 supporter') : t('table_supporter_count', '%{count} supporters', count);
+        }
+        return value === 1 ? t('table_one_row', '1 row') : t('report_row_count', '%{count} rows', count);
+      },
+      formatRange: function(visible, label) {
+        return t('table_visible_range', '1–%{shown} of %{total}', { shown: formatNumber(visible), total: label });
+      }
+    });
   }
 
   function appendTablePager(container, table, key, options = {}) {
@@ -10669,7 +10643,7 @@
       var visible = Number(value) || Infinity;
       Array.from(rows).forEach(function(row, index) { row.hidden = index >= visible; });
       setTableRowCount(options.headerRoot || document, key, Math.min(rows.length, visible), total);
-      more.hidden = visible >= total;
+      more.hidden = !tableRows.hasMore(visible, total);
     }
     more.addEventListener('click', function() {
       var next = Number(limit) + Number(tableRowLimit(key));
