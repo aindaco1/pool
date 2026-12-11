@@ -237,6 +237,24 @@ function buildSoldProjectionFromPledges(pledges = []) {
   return projection;
 }
 
+export async function repairAddOnSoldProjectionFromPledges(env, pledges, affectedSelections) {
+  const expected = buildSoldProjectionFromPledges(pledges);
+  const stored = await env.PLEDGES.get(ADD_ON_INVENTORY_SOLD_KEY, { type: 'json' });
+  const corrected = stored ? normalizeSoldProjection(stored) : expected;
+  for (const { productId, variantId } of affectedSelections) {
+    const product = getProjectionProductEntry(corrected, productId);
+    const counts = expected.products[productId];
+    if (variantId) {
+      if (counts?.variants[variantId]) product.variants[variantId] = counts.variants[variantId];
+      else delete product.variants[variantId];
+    } else {
+      product.directSold = counts?.directSold || 0;
+    }
+  }
+  await persistSoldProjection(env, corrected);
+  invalidateAddOnInventorySnapshot(env);
+}
+
 async function persistSoldProjection(env, projection) {
   const normalized = normalizeSoldProjection({
     ...projection,
