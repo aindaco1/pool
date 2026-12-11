@@ -294,8 +294,23 @@ sessions that omit shipping from the current API representation, recovery retrie
 the same session using the webhook's legacy `2022-11-15` representation; this is a
 read-only compatibility exception to the default API pin.
 
-After card setup, the browser retains only the order/session reference in tab-scoped
-session storage for up to 24 hours. Bounded automatic retries and **Check pledge status**
+When Stripe returns a session ID, checkout and the result page call completion
+immediately. An existing pledge or a confirmed bundle with a matching recorded
+session can return success from storage. If completion is inconclusive, the browser checks the order summary
+for a webhook that finished concurrently. A return URL with only an order ID
+uses the summary directly. The result page checks automatically before showing
+the manual status button, reference and support contact. During an active check,
+the checkout drawer shows a compact status directly below the pledge summary.
+After 20 seconds of continuous checking, the drawer and return page show
+**Confirmation is taking longer** and continue checking the same pledge. Success
+appears as soon as persistence is verified. If automatic checks end without
+confirmation, **Check pledge status** becomes available immediately, including
+when checks stop within the first 20 seconds. A manual check restarts the timer.
+Both the drawer and result page show a spinner that respects reduced motion and
+disappears when the check ends.
+
+The browser keeps the order/session reference and the submitted cart's line IDs
+and quantities in tab-scoped session storage for up to 24 hours. Bounded automatic retries and **Check pledge status**
 resume that order without invoking Stripe confirmation or starting another checkout.
 An unresolved attempt shows that the pledge is unconfirmed, that no charge happened
 at setup, its reference, and the configured support contact. Closing/reopening the
@@ -303,9 +318,13 @@ drawer or reloading the tab preserves this state. Closing a drawer releases scar
 reservations but retains the quote's existing 24-hour expiry for delayed webhooks.
 
 English and Spanish result pages hide success copy and preserve the cart until a
-successful completion receipt or persisted summary is available. Stripe redirect
-URLs carry the existing session ID for recovery; the page removes it from the address
-bar and retains the same tab-scoped reference. A missing/expired first-party manifest
+successful completion receipt or persisted summary is available.
+After confirmation, the browser removes the submitted quantities from the shared
+cart. A revision marker refreshes already-open tabs and pages restored with Back.
+Items added since submission remain available. The shared marker contains no
+supporter or Stripe information. Stripe redirect URLs carry the existing session
+ID for recovery. The page removes it from the address bar and retains the
+same tab-scoped reference. A missing/expired first-party manifest
 fails closed rather than reconstructing different totals from current configuration.
 
 For an incident, inspect Stripe setup-session status, canonical pledge records, and

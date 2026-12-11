@@ -236,7 +236,7 @@ test.describe('Public Page Accessibility', () => {
   test('spanish pledge success page has no obvious axe violations', async ({ page }) => {
     let persisted = false;
     await page.route('**/checkout-intent/summary?orderId=pool-intent-demo123', route => route.fulfill({
-      status: 200, headers: JSON_HEADERS, body: JSON.stringify({ persisted })
+      status: 200, headers: JSON_HEADERS, body: JSON.stringify({ orderId: 'pool-intent-demo123', persisted })
     }));
     await page.goto('/es/pledge-success/?orderId=pool-intent-demo123');
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
@@ -244,8 +244,10 @@ test.describe('Public Page Accessibility', () => {
     await expect(page.locator('[data-pledge-confirmation]')).toBeVisible();
     await expect(page.locator('[data-pledge-confirmed]')).toBeHidden();
     await expectNoAxeViolations(page);
+    const retry = page.locator('[data-pledge-confirmation-retry]');
+    await expect(retry).toBeVisible();
     persisted = true;
-    await page.locator('[data-pledge-confirmation-retry]').click();
+    await retry.click();
     await expect(page.locator('[data-pledge-confirmed]')).toBeVisible();
     await expect(page.locator('h1:visible')).toContainText(/aporte está guardado/i);
     await expectNoAxeViolations(page);
@@ -284,15 +286,17 @@ test.describe('Public Page Accessibility', () => {
   test('pledge success page has no obvious axe violations', async ({ page }) => {
     let persisted = false;
     await page.route('**/checkout-intent/summary?orderId=pool-intent-demo123', route => route.fulfill({
-      status: 200, headers: JSON_HEADERS, body: JSON.stringify({ persisted })
+      status: 200, headers: JSON_HEADERS, body: JSON.stringify({ orderId: 'pool-intent-demo123', persisted })
     }));
     await page.goto('/pledge-success/?orderId=pool-intent-demo123');
     await expect(page.locator('main')).toBeVisible();
     await expect(page.locator('[data-pledge-confirmation]')).toBeVisible();
     await expect(page.locator('[data-pledge-confirmed]')).toBeHidden();
     await expectNoAxeViolations(page);
+    const retry = page.locator('[data-pledge-confirmation-retry]');
+    await expect(retry).toBeVisible();
     persisted = true;
-    await page.locator('[data-pledge-confirmation-retry]').click();
+    await retry.click();
     await expect(page.locator('[data-pledge-confirmed]')).toBeVisible();
     await expect(page.locator('h1:visible')).toContainText(/Pledge is Saved/i);
     await expectNoAxeViolations(page);

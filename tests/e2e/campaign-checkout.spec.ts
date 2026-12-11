@@ -934,8 +934,10 @@ test.describe('First-Party Result Pages', () => {
     await expect(page.locator('[data-pledge-confirmation]')).toBeVisible();
     await expect(page.locator('[data-pledge-confirmed]')).toBeHidden();
     expect(await page.evaluate(() => localStorage.getItem('pool_first_party_checkout_snapshot'))).not.toBeNull();
+    const retry = page.locator('[data-pledge-confirmation-retry]');
+    await expect(retry).toBeVisible();
     persisted = true;
-    await page.locator('[data-pledge-confirmation-retry]').click();
+    await retry.click();
     await expect(page.locator('[data-pledge-confirmed]')).toBeVisible();
 
     await expect.poll(async () => {
@@ -1100,7 +1102,7 @@ test.describe('Campaign States', () => {
 });
 
 test.describe('Checkout Flow', () => {
-  for (const confirmationScenario of ['normal', 'preset-email', 'changed-email', 'stale-summary', 'retry-after-reload']) {
+  for (const confirmationScenario of ['normal', 'preset-email', 'changed-email', 'stale-summary', 'stripe-still-open', 'retry-after-reload']) {
   test(`custom on-site checkout confirms safely: ${confirmationScenario}`, async ({ page }) => {
     test.setTimeout(60_000);
 
@@ -1167,7 +1169,10 @@ test.describe('Checkout Flow', () => {
     let capturedPayload: any = null;
     let starts = 0;
     await page.route(`${workerBase}/checkout-intent/abandon`, route => route.fulfill({ json: { success: true } }));
+    let summaryReads = 0;
+    let completionCalls = 0;
     let recoveryAvailable = confirmationScenario !== 'retry-after-reload';
+    const firstCheck = Promise.withResolvers<void>();
     await page.route(`${workerBase}/checkout-intent/start`, async (route) => {
       starts += 1;
       capturedPayload = JSON.parse(route.request().postData() || '{}');
@@ -1184,6 +1189,7 @@ test.describe('Checkout Flow', () => {
       });
     });
     await page.route(`${workerBase}/checkout-intent/summary?orderId=pool-intent-e2e-custom-123`, async (route) => {
+      summaryReads += 1;
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -1207,6 +1213,12 @@ test.describe('Checkout Flow', () => {
     });
     await page.route(`${workerBase}/checkout-intent/complete`, async (route) => {
       expect(JSON.parse(route.request().postData() || '{}')).toEqual({ orderId: 'pool-intent-e2e-custom-123', sessionId: 'cs_test_custom_e2e' });
+      completionCalls += 1;
+      if (confirmationScenario === 'retry-after-reload' && completionCalls === 1) await firstCheck.promise;
+      if (confirmationScenario === 'stripe-still-open' && completionCalls === 1) {
+        await route.fulfill({ status: 409, json: { status: 'open', persisted: false } });
+        return;
+      }
       await route.fulfill({
         status: recoveryAvailable ? 200 : 409,
         contentType: 'application/json',
@@ -1242,12 +1254,40 @@ test.describe('Checkout Flow', () => {
     if (confirmationScenario === 'changed-email') {
       await emailField.fill('corrected@example.com');
     }
+    const otherTab = confirmationScenario === 'normal' ? await page.context().newPage() : null;
+    if (otherTab) {
+      await otherTab.goto(page.url());
+      await openCartViaClient(otherTab);
+      await expect(otherTab.locator('[data-cart-continue]')).toBeEnabled();
+    }
+    if (confirmationScenario === 'retry-after-reload') {
+      const start = Date.now();
+      await page.clock.install({ time: new Date(start) });
+      await page.clock.pauseAt(new Date(start + 1000));
+    }
     await saveButton.click();
     if (confirmationScenario === 'retry-after-reload') {
+      const statusBelowSummary = page.locator('.pool-first-party-cart__summary-block + [data-cart-confirmation-pending]');
+      try {
+        await expect(statusBelowSummary.getByRole('strong')).toHaveText('Confirming your pledge…');
+        await expect(statusBelowSummary).toContainText('You haven’t been charged.');
+        await expect(statusBelowSummary.locator('.pledge-confirmation-spinner')).toBeVisible();
+        await expect(page.locator('[data-cart-confirm-custom-checkout]')).toHaveCount(0);
+        await page.clock.fastForward(19_999);
+        await expect(statusBelowSummary).toContainText('Confirming your pledge…');
+        await page.clock.fastForward(1);
+        await expect(statusBelowSummary.getByRole('heading')).toHaveText('Confirmation is taking longer');
+        await expect(statusBelowSummary).toContainText('We’ll keep checking automatically.');
+        await expect(statusBelowSummary.locator('.pledge-confirmation-spinner')).toBeVisible();
+        await expect(page.locator('[data-cart-confirm-custom-checkout]')).toHaveCount(0);
+      } finally {
+        firstCheck.resolve();
+        await page.clock.resume();
+      }
       const checkButton = page.getByRole('button', { name: 'Check pledge status', exact: true });
       await expect(checkButton).toBeEnabled();
-      await expect(page.locator('[data-cart-confirmation-pending]')).toContainText('not confirmed yet');
-      await expect(page.locator('[data-cart-confirmation-pending]')).toContainText('pool-intent-e2e-custom-123');
+      await expect(statusBelowSummary.getByRole('button', { name: 'Check pledge status' })).toBeVisible();
+      await expect(statusBelowSummary).toContainText('pool-intent-e2e-custom-123');
       await expect(page.locator('[data-cart-custom-checkout-region="payment"]')).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath('checkout-confirmation-pending.png'), fullPage: true });
       await checkButton.click();
@@ -1262,6 +1302,14 @@ test.describe('Checkout Flow', () => {
 
     await page.waitForURL('**/pledge-success/**');
     await expect(page.locator('h1, h2').first()).toContainText(/Pledge|Saved|Success/i);
+
+    if (confirmationScenario === 'stripe-still-open') expect(completionCalls).toBe(2);
+    if (otherTab) {
+      await expect(otherTab.locator('[data-cart-continue]')).toBeDisabled();
+      await expect(otherTab.locator('#header-cart-btn')).toHaveAttribute('aria-label', /empty/i);
+      expect(summaryReads).toBe(0);
+      await otherTab.close();
+    }
 
     expect(capturedPayload).toMatchObject({
       campaignSlug: 'smoke-editable',
