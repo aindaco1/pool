@@ -3387,6 +3387,26 @@ describe('Worker business logic hardening', () => {
   });
 
 
+  it.each(['payment_intent.payment_failed', 'checkout.session.completed'])(
+    'acknowledges a stale %s callback for a withdrawn pledge without sending mail or charging', async type => {
+      const env = createEnv();
+      const pledge = { orderId: 'withdrawn', campaignSlug: 'hand-relations', charged: false, pledgeStatus: 'cancelled' };
+      await env.PLEDGES.put('pledge:withdrawn', JSON.stringify(pledge));
+      const event = { id: 'evt_terminal', type, livemode: false, data: { object: { mode: 'setup', metadata: {
+        orderId: 'withdrawn', campaignSlug: 'hand-relations', email: 'backer@example.com', isPaymentUpdate: 'true'
+      } } } };
+      const res = await worker.fetch(new Request('https://pool.test/webhooks/stripe', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 'sig_test' },
+        body: JSON.stringify(event)
+      }), env, { waitUntil: () => {} });
+      expect(res.status).toBe(200);
+      expect(await env.PLEDGES.get('pledge:withdrawn', { type: 'json' })).toEqual(pledge);
+      expect(mockSendPaymentFailedEmail).not.toHaveBeenCalled();
+      expect(mockStripeClient.setupIntents.retrieve).not.toHaveBeenCalled();
+      expect(mockStripeClient.paymentIntents.create).not.toHaveBeenCalled();
+    }
+  );
+
   it('scopes /pledges to the token order instead of enumerating every pledge for the email', async () => {
     const env = createEnv();
     const kv = env.PLEDGES as MockKVNamespace;

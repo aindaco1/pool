@@ -152,7 +152,7 @@ function normalizeNumberMap(source = {}) {
   return normalized;
 }
 
-function buildExpectedStatsSnapshot(campaignSlug, pledges = []) {
+export function buildExpectedStatsSnapshot(campaignSlug, pledges = []) {
   const stats = {
     campaignSlug,
     pledgedAmount: 0,

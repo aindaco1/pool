@@ -695,3 +695,10 @@ confirm a pledge. Confirmation recovery remains read-only/idempotent; campaign
 settlement and reservation policy stay in Pool. Store's PaymentIntent flow is
 not used. A failed reservation release blocks a replacement setup and can be
 retried from the same form.
+
+
+### Withdrawing a confirmed unpaid duplicate after the deadline
+
+A signed-in super admin can POST to `/admin/reconciliation/<campaign>/withdraw-duplicate` with the dashboard CSRF header. Supply the later `orderId`, the paid `keptOrderId`, the `expectedAmount` in cents and `mode` set to `preview`. Before using `apply`, confirm the supporter's request and reconcile both customers' full payment histories in live Stripe. A second successful or ambiguous payment requires separate reconciliation. The Worker verifies the paid charge, failed settlement groups, open checkout sessions, queued failure notices, matching selections and continued funding under the campaign settlement lock. Limited-inventory rewards require separate inventory review.
+
+Applying the withdrawal records a cancellation and the operator, removes the duplicate from collection and current fulfillment, and repairs the affected totals. A retry completes interrupted projection writes. Historical exports must be reconciled separately. Order-specific card updates and failure callbacks skip terminal pledges. The withdrawal calls only read operations in Stripe.

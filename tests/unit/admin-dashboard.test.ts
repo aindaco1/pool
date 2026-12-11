@@ -5252,6 +5252,73 @@ diary:
     expect(ratelimit.listCalls).toBe(0);
   });
 
+  it('previews, rejects unsettled money and withdraws only the unpaid duplicate even on a retry', async () => {
+    const env = {
+      ...createEnv(),
+      STRIPE_SECRET_KEY_TEST: 'sk_test_fixture',
+      SETTLEMENT_COORDINATOR: {
+        idFromName: (slug: string) => slug,
+        get: () => ({ fetch: async () => jsonResponse({ ok: true, owner: 'test-owner' }) })
+      }
+    };
+    const { ctx, cookie, csrfToken } = await signInAdmin(env);
+    const slug = 'hand-relations';
+    const common = { campaignSlug: slug, email: 'backer@example.com', amount: 12090, goalTrackingSubtotal: 10000,
+      tierId: 'reward', tierQty: 1, bundleAddOns: [{ productId: 'sticker', quantity: 1 }] };
+    const kept = { ...common, orderId: 'original', createdAt: '2020-01-01', charged: true, pledgeStatus: 'charged',
+      stripeCustomerId: 'cus_one', stripePaymentIntentId: 'pi_kept', stripeChargeId: 'ch_one' };
+    const duplicate = { ...common, orderId: 'duplicate', createdAt: '2020-01-03', charged: false,
+      pledgeStatus: 'payment_failed', stripeCustomerId: 'cus_two' };
+    const put = (key: string, value: unknown) => env.PLEDGES.store.set(key, JSON.stringify(value));
+    put('pledge:original', kept);
+    put('pledge:duplicate', duplicate);
+    put('email:backer@example.com', ['duplicate', 'original']);
+    put('campaign-pledges:' + slug, ['duplicate', 'original']);
+    put('settlement-group:v1:' + slug + ':failed', { orderIds: ['duplicate'], status: 'processor_failed',
+      amount: 12090, paymentIntentId: 'pi_failed' });
+    let failedStatus = 'processing';
+    const stripeMethods: string[] = [];
+    global.fetch = vi.fn(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/campaigns.json') return jsonResponse({ campaigns: [
+        { ...campaignFixture, slug, goal_amount: 1, goal_deadline: '2020-02-01', tiers: [] }
+      ] });
+      if (url.hostname !== 'api.stripe.com') throw Error('Unexpected network request');
+      stripeMethods.push(init?.method || 'GET');
+      if (url.pathname.endsWith('/pi_kept')) return jsonResponse({ status: 'succeeded', amount_received: 12090,
+        customer: 'cus_one', currency: 'usd', metadata: { orderId: 'original' },
+        latest_charge: { id: 'ch_one', paid: true, amount_refunded: 0, disputed: false } });
+      if (url.pathname.endsWith('/pi_failed')) return jsonResponse({ status: failedStatus, amount_received: 0,
+        amount: 12090, metadata: { orderIds: 'duplicate', campaignSlug: slug } });
+      if (url.pathname.endsWith('/checkout/sessions')) return jsonResponse({ data: [] });
+      throw Error('Unexpected Stripe endpoint');
+    });
+    const call = (mode: string) => worker.fetch(new Request(
+      'https://pledge.pool.test/admin/reconciliation/' + slug + '/withdraw-duplicate', {
+        method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json', 'x-pool-admin-csrf': csrfToken },
+        body: JSON.stringify({ orderId: 'duplicate', keptOrderId: 'original', expectedAmount: 12090, mode })
+      }), env, ctx);
+    expect((await call('apply')).status).toBe(409);
+    failedStatus = 'requires_payment_method';
+    await expect((await call('preview')).json()).resolves.toMatchObject({ eligible: true, duplicateStatus: 'payment_failed' });
+    expect(env.PLEDGES.store.get('pledge:duplicate')).toBe(JSON.stringify(duplicate));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      env.RATELIMIT.store.clear();
+      const result = await call('apply');
+      expect(await result.json()).toMatchObject({ duplicateStatus: 'cancelled', retainedStatus: 'charged' });
+      expect(env.PLEDGES.store.get('pledge:original')).toBe(JSON.stringify(kept));
+      expect(await env.PLEDGES.get('email:backer@example.com', { type: 'json' })).toEqual(['original']);
+      expect(await env.PLEDGES.get('campaign-pledges:' + slug, { type: 'json' })).toEqual(['original']);
+      expect(await env.PLEDGES.get('stats:' + slug, { type: 'json' })).toMatchObject({ pledgeCount: 1, pledgedAmount: 10000 });
+      expect(await env.PLEDGES.get('add-on-inventory-sold:v1', { type: 'json' })).toMatchObject({
+        products: { sticker: { directSold: 1 } }
+      });
+      const stored = await env.PLEDGES.get('pledge:duplicate', { type: 'json' });
+      expect(stored.history.filter((event: { type: string }) => event.type === 'cancelled')).toHaveLength(1);
+    }
+    expect(new Set(stripeMethods)).toEqual(new Set(['GET']));
+  });
+
   it('records an explicit reconciliation break for a charged pledge missing its Stripe PaymentIntent', async () => {
     const env = createEnv();
     const { ctx, cookie, csrfToken } = await signInAdmin(env);
