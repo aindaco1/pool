@@ -2972,6 +2972,18 @@ describe('Worker business logic hardening', () => {
     });
   });
 
+  it.each([['open', true], ['expired', false]])('classifies a Stripe session marked %s for same-order status checks', async (status, retryable) => {
+    const orderId = 'pool-intent-still-pending';
+    mockStripeClient.checkout.sessions.retrieve.mockResolvedValueOnce({ id: 'cs_pending', status, metadata: { orderId } });
+    const response = await worker.fetch(new Request('https://pool.test/checkout-intent/complete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, sessionId: 'cs_pending' })
+    }), createEnv({ CHECKOUT_PROVIDER: 'first_party' }), { waitUntil: () => {} });
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ persisted: false, retryable });
+    expect(mockStripeClient.setupIntents.retrieve).not.toHaveBeenCalled();
+  });
+
   it('treats a confirmed checkout bundle summary as persisted once recovery completes', async () => {
     const env = createEnv({
       CHECKOUT_PROVIDER: 'first_party'
@@ -2982,6 +2994,7 @@ describe('Worker business logic hardening', () => {
       orderId: 'pool-intent-bundle-confirmed-1',
       campaignCount: 2,
       confirmedAt: '2026-04-09T18:34:56.000Z',
+      confirmedSessionId: 'cs_already_completed',
       totals: {
         subtotal: 3000,
         tax: 236,
@@ -3016,6 +3029,22 @@ describe('Worker business logic hardening', () => {
       orderId: 'pool-intent-bundle-confirmed-1',
       persisted: true
     }));
+
+    const completion = await worker.fetch(new Request('https://pool.test/checkout-intent/complete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: 'pool-intent-bundle-confirmed-1', sessionId: 'cs_already_completed' })
+    }), env, { waitUntil: () => {} });
+    expect(completion.status).toBe(200);
+    await expect(completion.json()).resolves.toMatchObject({ recovered: false, persisted: true });
+    expect(mockStripeClient.checkout.sessions.retrieve).not.toHaveBeenCalled();
+
+    mockStripeClient.checkout.sessions.retrieve.mockResolvedValueOnce({ metadata: { orderId: 'another-order' } });
+    const mismatch = await worker.fetch(new Request('https://pool.test/checkout-intent/complete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId: 'pool-intent-bundle-confirmed-1', sessionId: 'cs_other' })
+    }), env, { waitUntil: () => {} });
+    expect(mismatch.status).toBe(409);
+    await expect(mismatch.json()).resolves.toMatchObject({ error: 'Checkout session does not match orderId' });
   });
 
   it('returns first-party recovery campaign status when enabled', async () => {

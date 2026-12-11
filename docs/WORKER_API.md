@@ -121,8 +121,12 @@ The browser waits for successful release before preparing replacement payment fi
 Body: `{ "orderId": "pool-intent-...", "sessionId": "cs_..." }`.
 Trusted-origin, per-order rate-limited completion of the existing Stripe setup session.
 A `200` response with `persisted: true` confirms persistence without a further summary
-read. Concurrent completion returns `409` with `retryable: true`; verification failures
-return an error and `persisted: false`. This route does not charge the supporter.
+read. A concurrent completion or a Stripe session still marked open returns
+`409` with `retryable: true`. Expired sessions and verification failures stop
+automatic completion. This route does not charge the supporter.
+
+A persisted pledge, or a confirmed bundle with a matching saved session ID, returns
+`persisted: true` without a Stripe lookup. Older bundles use Stripe session verification.
 
 ### GET /checkout-intent/summary?orderId={orderId}
 

@@ -1,0 +1,13 @@
+<section data-pledge-confirmation data-worker-base="{{ site.platform.worker_url | escape }}">
+  <span class="pledge-confirmation-spinner" aria-hidden="true" hidden></span>
+  <h1 data-delayed="{% include t.html key='runtime.cart.confirmation_delayed' %}">{% include t.html key="runtime.cart.finishing_pledge" %}</h1>
+  <p role="status" data-pledge-confirmation-message
+     data-checking="{% include t.html key='runtime.cart.payment_processing_still' %}"
+     data-continuing="{% include t.html key='runtime.cart.confirmation_continuing' %}"
+     data-waiting="{% include t.html key='runtime.cart.confirmation_unavailable' %}">{% include t.html key="runtime.cart.payment_processing_still" %}</p>
+  <div data-pledge-confirmation-help hidden>
+    <button type="button" class="btn" data-pledge-confirmation-retry>{% include t.html key="runtime.cart.check_pledge_status" %}</button>
+    <p>{% include t.html key="runtime.cart.pledge_reference" %}: <span data-pledge-confirmation-reference></span></p>
+    <p>{% include t.html key="runtime.cart.confirmation_help" %} <a href="mailto:{{ site.platform.support_email | escape }}">{{ site.platform.support_email | escape }}</a></p>
+  </div>
+</section>

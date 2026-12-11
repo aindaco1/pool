@@ -4885,6 +4885,44 @@ describe('cart provider shim', () => {
     expect(sessionStorage.getItem('pool_active_custom_checkout_order_id')).toBeNull();
   });
 
+  it('retires only purchased quantities and preserves another checkout snapshot when a receipt is revisited', async () => {
+    const orderId = 'pool-intent-original';
+    window.history.replaceState({}, '', '/pledge-success/?orderId=' + orderId);
+    const item = { id: 'demo__standard', uniqueId: 'line-1', price: 5, quantity: 3 };
+    const extra = { id: 'other__standard', uniqueId: 'line-2', price: 12, quantity: 1 };
+    const submitted = { orderId, revision: 'original', token: 'cart-1', lines: [{ id: item.id, uniqueId: item.uniqueId, price: item.price, quantity: 2 }] };
+    const receipt = JSON.stringify({ value: JSON.stringify(submitted), savedAt: Date.now() });
+    sessionStorage.setItem('pool_submitted_cart', receipt);
+    localStorage.setItem('pool_first_party_cart_state', JSON.stringify({ token: 'cart-1', items: [item, extra] }));
+    localStorage.setItem('pool_first_party_checkout_snapshot', JSON.stringify({ revision: 'newer', savedAt: Date.now(), cart: { items: [extra] } }));
+
+    await import('../../assets/js/cart-provider.js');
+    window.dispatchEvent(new CustomEvent('pool:pledge-confirmed'));
+    const remaining = () => JSON.parse(localStorage.getItem('pool_first_party_cart_state')!).items;
+    expect(remaining()).toMatchObject([{ id: item.id, quantity: 1 }, extra]);
+    expect(remaining()[0].uniqueId).not.toBe(item.uniqueId);
+    expect(JSON.parse(localStorage.getItem('pool_first_party_checkout_snapshot')!).revision).toBe('newer');
+
+    // A duplicated browser tab may retain its own copy of the same receipt.
+    sessionStorage.setItem('pool_submitted_cart', receipt);
+    vi.resetModules();
+    await import('../../assets/js/cart-provider.js');
+    window.dispatchEvent(new CustomEvent('pool:pledge-confirmed'));
+    expect(remaining()).toMatchObject([{ id: item.id, quantity: 1 }, extra]);
+  });
+
+  it('reconciles a restored campaign page before its cart can be submitted again', async () => {
+    await import('../../assets/js/cart-provider.js');
+    const client = (window as any).PoolCartProvider.getApi();
+    await client.api.cart.items.add({ id: 'demo__tier', name: 'Tier', price: 12, url: '/campaigns/demo/' });
+    expect(client.store.getState().cart.items.count).toBe(1);
+    localStorage.removeItem('pool_first_party_cart_state');
+    localStorage.setItem('pool_cart_completion', 'completed-elsewhere');
+    window.dispatchEvent(new Event('pageshow'));
+    expect(client.store.getState().cart.items.count).toBe(0);
+    expect(localStorage.getItem('pool_first_party_cart_state')).toBeNull();
+  });
+
   it('does not render a saved first-party pledge summary for physical pledges on the success page', async () => {
     (window as any).POOL_CONFIG = {
       cartRuntime: 'first_party',

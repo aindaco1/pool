@@ -209,6 +209,20 @@ body.pool-cart-open {
   @include panel-stack(14px 16px, 12px, $surface--subtle, panel);
 }
 
+.pool-first-party-cart__callout[data-cart-confirmation-pending] {
+  margin-top: 0;
+  gap: 10px;
+
+  h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.25;
+  }
+
+  p { margin: 0; }
+  button { width: fit-content; }
+}
+
 .pool-first-party-cart__callout--stripe {
   background: $surface--base;
 }
@@ -793,6 +807,55 @@ body.pool-cart-open {
   animation: pool-button-spin 0.72s linear infinite;
   opacity: 0.92;
   flex: 0 0 auto;
+}
+
+.pledge-confirmation-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.25rem;
+  color: $color--secondary;
+
+  .pledge-confirmation-spinner:not([hidden]) {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin-top: 1px;
+    border-width: 2px;
+  }
+}
+
+.pledge-confirmation-status__copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 5px;
+
+  strong { color: $color--primary; }
+}
+
+.pledge-confirmation-spinner:not([hidden]) {
+  display: inline-block;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  box-sizing: border-box;
+  border: 3px solid $border--default;
+  border-top-color: $color--primary;
+  border-radius: 50%;
+  vertical-align: middle;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pool-button-spin 0.9s linear infinite;
+  }
+}
+
+.pledge-result .pledge-confirmation-spinner {
+  margin-bottom: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pool-button-spinner { animation: none; }
 }
 
 @keyframes pool-button-spin {

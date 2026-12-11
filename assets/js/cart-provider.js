@@ -9,6 +9,8 @@
   const FIRST_PARTY_CART_TOKEN_PREFIX = 'poolcart_';
   const FIRST_PARTY_ITEM_ID_PREFIX = 'poolitem_';
   const FIRST_PARTY_CHECKOUT_SNAPSHOT_KEY = 'pool_first_party_checkout_snapshot';
+  const SUBMITTED_CART_KEY = 'pool_submitted_cart';
+  const CART_COMPLETION_KEY = 'pool_cart_completion';
   const CHECKOUT_CONFIRMATION_KEY = 'pool_checkout_confirmation';
   const ACTIVE_CUSTOM_CHECKOUT_ORDER_ID_KEY = 'pool_active_custom_checkout_order_id';
   const FIRST_PARTY_CART_STATE_KEY = 'pool_first_party_cart_state';
@@ -2482,6 +2484,7 @@
         ),
         items: items.map((item) => ({
           id: item?.id || '',
+          uniqueId: item?.uniqueId,
           name: item?.name || '',
           price: Number(item?.price || 0),
           quantity: Math.max(1, Number(item?.quantity || 1)),
@@ -2499,11 +2502,17 @@
     };
   }
 
-  function writeFirstPartyCheckoutSnapshot(state) {
+  function writeFirstPartyCheckoutSnapshot(state, orderId) {
     const snapshot = buildFirstPartyCheckoutSnapshot(state);
     if (!snapshot) return;
 
     try {
+      snapshot.revision = `${providerInstanceId}-${snapshot.savedAt}`;
+      const submitted = {
+        orderId, revision: snapshot.revision, token: state.cart.token,
+        lines: state.cart.items.items.map(({ id, uniqueId, price, quantity }) => ({ id, uniqueId, price, quantity }))
+      };
+      writeTimedStorageValue(getSessionStorageSafe(), SUBMITTED_CART_KEY, JSON.stringify(submitted));
       localStorage.setItem(FIRST_PARTY_CHECKOUT_SNAPSHOT_KEY, JSON.stringify(snapshot));
     } catch (_error) {}
   }
@@ -3070,6 +3079,8 @@
     const store = createStore(buildFirstPartyInitialState());
     let currentRoute = null;
     let isCartOpen = false;
+    let lastCartCompletion = getLocalStorageSafe()?.getItem(CART_COMPLETION_KEY);
+    let applyingSharedCart = false;
     let suppressDrawerRerender = false;
     let activeCustomCheckoutMount = null;
     let customCheckoutShippingQuoteToken = 0;
@@ -3111,6 +3122,7 @@
       }
     });
 
+    let confirmationDelayed = false;
     let checkoutUiState = {
       status: 'idle',
       error: '',
@@ -3124,10 +3136,10 @@
     }
 
     function updateCartState(updater) {
+      reconcileCompletedCart();
       const currentState = store.getState();
       const nextState = updater(currentState);
       store.setState(nextState);
-      writePersistedFirstPartyCartState(nextState);
       return nextState;
     }
 
@@ -3516,7 +3528,7 @@
 
         const payload = await response.json().catch(() => ({}));
         return {
-          ok: response.ok && payload?.persisted === true,
+          ok: response.ok && payload?.orderId === orderId && payload.persisted === true,
           status: response.status,
           payload
         };
@@ -3610,6 +3622,7 @@
         getCheckoutUiMode() === 'custom';
       const isCustomCheckout = wantsCustomCheckout && checkoutUiState.mode === 'custom';
       const customCheckout = checkoutUiState.customCheckout || {};
+      const checkingSavedPledge = customCheckout.paymentSaved && checkoutUiState.status === 'redirecting';
       const taxLocationDraft = normalizeTaxDestination(getStoredBillingAddress(state));
       const requiresDetailedTaxLocation = taxDestinationNeedsDetailedStreetAddress(taxLocationDraft);
       const showTaxAddressDetails = shouldShowTaxAddressDetails(taxLocationDraft);
@@ -3868,14 +3881,31 @@
               </div>
             </div>
           </div>
-          ${customCheckout.paymentSaved ? `
-            <div class="pool-first-party-cart__callout" data-cart-confirmation-pending role="status" aria-live="polite">
-              <p>${escapeHtml(getRuntimeMessage('cart.paymentProcessingStill', 'Your payment method is saved. Your pledge is not confirmed yet, and you have not been charged. Check this pledge’s status below; do not start another pledge.'))}</p>
-              <p>${escapeHtml(getRuntimeMessage('cart.pledgeReference', 'Pledge reference'))}: <span class="pool-first-party-cart__confirmation-reference">${escapeHtml(customCheckout.orderId)}</span></p>
-              <p>${escapeHtml(getRuntimeMessage('cart.confirmationHelp', 'If confirmation remains unavailable, contact support with this reference. You can close this window and return to checkout in this tab.'))}</p>
-              ${window.POOL_CONFIG?.supportEmail ? `<a href="mailto:${escapeAttribute(window.POOL_CONFIG.supportEmail)}?subject=${encodeURIComponent('Pledge confirmation ' + customCheckout.orderId)}">${escapeHtml(window.POOL_CONFIG.supportEmail)}</a>` : ''}
-            </div>
-          ` : customCheckoutMarkup}
+          ${!customCheckout.paymentSaved ? customCheckoutMarkup : checkingSavedPledge && !confirmationDelayed ? `
+            <p class="pledge-confirmation-status" data-cart-confirmation-pending role="status">
+              <span class="pledge-confirmation-spinner" aria-hidden="true"></span>
+              <span class="pledge-confirmation-status__copy">
+                <strong>${escapeHtml(getRuntimeMessage('cart.finishingPledge', 'Confirming your pledge…'))}</strong>
+                <span>${escapeHtml(getRuntimeMessage('cart.noChargeYet', 'You haven’t been charged.'))}</span>
+              </span>
+            </p>
+          ` : `
+            <section class="pool-first-party-cart__callout" data-cart-confirmation-pending>
+              <h2>${escapeHtml(getRuntimeMessage('cart.confirmationDelayed', 'Confirmation is taking longer'))}</h2>
+              ${checkingSavedPledge ? `
+                <p class="pledge-confirmation-status" role="status">
+                  <span class="pledge-confirmation-spinner" aria-hidden="true"></span>
+                  <span>${escapeHtml(getRuntimeMessage('cart.confirmationContinuing', 'You haven’t been charged. We’ll keep checking automatically.'))}</span>
+                </p>
+              ` : `
+                <p role="status">${escapeHtml(getRuntimeMessage('cart.noChargeYet', 'You haven’t been charged.'))} ${escapeHtml(getRuntimeMessage('cart.checkWithoutCard', 'You can check this pledge without entering your card again.'))}</p>
+                <button type="button" class="pool-first-party-cart__action" data-cart-confirm-custom-checkout>${escapeHtml(getRuntimeMessage('cart.checkPledgeStatus', 'Check pledge status'))}</button>
+              `}
+              <p class="pool-first-party-cart__note">${escapeHtml(getRuntimeMessage('cart.pledgeReference', 'Pledge reference'))}: <span class="pool-first-party-cart__confirmation-reference">${escapeHtml(customCheckout.orderId)}</span>
+                ${window.POOL_CONFIG?.supportEmail ? `<br><a href="mailto:${escapeAttribute(window.POOL_CONFIG.supportEmail)}?subject=${encodeURIComponent('Pledge confirmation ' + customCheckout.orderId)}">${escapeHtml(getRuntimeMessage('cart.contactSupport', 'Contact support'))}</a>` : ''}
+              </p>
+            </section>
+          `}
           ${checkoutErrorMarkup}
         </section>
       ` : `
@@ -3887,7 +3917,7 @@
         <p class="pool-first-party-cart__note" data-cart-checkout-next role="status" aria-live="polite"></p>
         <div class="pool-first-party-cart__actions">
           <button type="button" class="pool-first-party-cart__action pool-first-party-cart__action--secondary" data-cart-back>${escapeHtml(getRuntimeMessage('cart.backToCart', 'Back to cart'))}</button>
-          <button type="button" class="pool-first-party-cart__action" data-cart-checkout-action ${customCheckout.paymentSaved ? 'data-cart-confirm-custom-checkout' : 'data-cart-start-checkout'} disabled></button>
+          <button type="button" class="pool-first-party-cart__action" data-cart-checkout-action data-cart-start-checkout disabled></button>
         </div>
       ` : `
         <div class="pool-first-party-cart__actions">
@@ -3926,9 +3956,9 @@
           <div class="pool-first-party-cart__body">
             ${bodyMarkup}
           </div>
-          <footer class="pool-first-party-cart__footer${isCheckoutPreview ? ' pool-first-party-cart__footer--checkout' : ''}">
+          ${isCheckoutPreview && customCheckout.paymentSaved ? '' : `<footer class="pool-first-party-cart__footer${isCheckoutPreview ? ' pool-first-party-cart__footer--checkout' : ''}">
             ${footerActions}
-          </footer>
+          </footer>`}
         </div>
       `;
       root.setAttribute('aria-hidden', 'false');
@@ -4238,7 +4268,80 @@
       refreshedShippingOptionSelect.value = selectedOption;
     }
 
+    // A completion in another tab may arrive while this page is in the back/forward cache.
+    function reconcileCompletedCart() {
+      if (!isCurrentProviderInstance()) return false;
+      const marker = getLocalStorageSafe()?.getItem(CART_COMPLETION_KEY);
+      if (!marker || marker === lastCartCompletion) return false;
+      const active = checkoutUiState.customCheckout;
+      const alreadySaved = active?.orderId && active.orderId ===
+        readTimedStorageValue(getSessionStorageSafe(), 'pool_confirmed_pledge', 86400000);
+      if (readCheckoutConfirmation() || (active && !alreadySaved &&
+          (active.paymentSaved || checkoutUiState.status === 'confirming'))) return false;
+      lastCartCompletion = marker;
+      const next = buildFirstPartyInitialState();
+      if (JSON.stringify(buildPersistedFirstPartyCartState(next)) ===
+          JSON.stringify(buildPersistedFirstPartyCartState(store.getState()))) return false;
+      clearAutomaticCheckoutTimer();
+      checkoutStartGeneration += 1;
+      invalidateCustomCheckoutFlow();
+      teardownActiveCustomCheckoutMount();
+      currentRoute = CART_VIEW_ROUTE;
+      checkoutUiState = { status: 'idle', error: '', mode: getCheckoutUiMode(), customCheckout: null };
+      applyingSharedCart = true;
+      try {
+        store.setState(next);
+      } finally {
+        applyingSharedCart = false;
+      }
+      emitCartSummaryUpdated();
+      return true;
+    }
+
+    function retireConfirmedCart(orderId) {
+      // Browser storage is best effort. A confirmed Worker receipt still succeeds if storage is unavailable.
+      try {
+        const storage = getSessionStorageSafe();
+        const submitted = JSON.parse(readTimedStorageValue(storage, SUBMITTED_CART_KEY, 86400000) || 'null');
+        if (submitted && submitted.orderId !== orderId) return;
+        const snapshot = readFirstPartyCheckoutSnapshot();
+        const current = readPersistedFirstPartyCartState();
+        if (!submitted) {
+          // Pre-upgrade checkouts have the original snapshot and tab-scoped active order.
+          if (!snapshot || snapshot.revision) return;
+          const active = readActiveCustomCheckoutOrderId();
+          if ((active || current) && active !== orderId) return;
+        }
+        // A new page can restore an empty cart from the snapshot, so retire the matching snapshot first.
+        if (snapshot && (!submitted || snapshot.revision === submitted.revision)) clearFirstPartyCheckoutSnapshot();
+        if (current && (!submitted || submitted.token === current.token)) {
+          const lines = submitted?.lines || snapshot.cart.items;
+          const key = submitted ? 'uniqueId' : 'id';
+          const purchased = new Map(lines.map(line => [line[key], line]));
+          const remaining = current.items.flatMap(item => {
+            const line = purchased.get(item[key]);
+            if (!line || line.id !== item.id || line.price !== item.price) return [item];
+            const quantity = item.quantity - line.quantity;
+            // Give additional copies a fresh identity so replaying the receipt leaves them in the cart.
+            return quantity > 0 ? [normalizeCartItem({ ...item, uniqueId: '', quantity })] : [];
+          });
+          if (remaining.length) {
+            getLocalStorageSafe()?.setItem(FIRST_PARTY_CART_STATE_KEY, JSON.stringify({ ...current, items: remaining }));
+          } else {
+            clearPersistedFirstPartyCartState();
+            getLocalStorageSafe()?.removeItem('pool_cart_cache');
+          }
+        }
+        storage?.removeItem(SUBMITTED_CART_KEY);
+        clearPendingPledgeFlag();
+        writeActiveCustomCheckoutOrderId('');
+        writeCheckoutConfirmation(null);
+        getLocalStorageSafe()?.setItem(CART_COMPLETION_KEY, submitted?.revision || `${providerInstanceId}-${Date.now()}`);
+      } catch (_error) {}
+    }
+
     function openFirstPartyCart(focusTarget) {
+      reconcileCompletedCart();
       const wasOpen = isCartOpen;
       currentRoute = currentRoute || CART_VIEW_ROUTE;
       isCartOpen = true;
@@ -4358,13 +4461,13 @@
         isConfirming
           ? getRuntimeMessage('cart.savingPaymentMethod', 'Saving payment method...')
           : isRedirecting
-            ? getRuntimeMessage('cart.finishingPledge', 'Finishing pledge...')
+            ? getRuntimeMessage('cart.finishingPledge', 'Confirming your pledge…')
             : isSubmitting || isLoading
               ? getRuntimeMessage('cart.loadingSecurePayment', 'Loading secure payment...')
               : checkoutUiState.customCheckout?.paymentSaved
                 ? getRuntimeMessage('cart.checkPledgeStatus', 'Check pledge status')
                 : getRuntimeMessage('cart.savePaymentMethod', 'Save payment method'),
-        isConfirming || isRedirecting || isLoading
+        isConfirming || isLoading
       );
     }
 
@@ -5419,35 +5522,45 @@
       setCheckoutUiError('');
       renderFirstPartyCart();
       syncCustomCheckoutConfirmButton();
-      // Six bounded attempts fit the server's per-order recovery rate limit.
-      // A successful write is authoritative even while KV summary reads are stale.
-      for (let attempt = 0; attempt < 6; attempt += 1) {
+      const delayNotice = window.setTimeout(() => {
         if (!isCurrentProviderInstance()) return;
-        const summary = await fetchFirstPartySuccessSummary(pending.orderId);
-        const recovery = summary?.persisted === true
-          ? { ok: true }
-          : await recoverCompletedFirstPartyCheckout(pending.orderId, pending.sessionId);
-        if (!isCurrentProviderInstance()) return;
-        if (recovery.ok) {
-          const slugs = getFirstPartyCampaignSlugs(store.getState()?.cart?.items?.items);
-          markLiveCampaignRefreshNeeded(slugs);
-          invalidateLiveCampaignCaches(slugs);
-          try { writeTimedStorageValue(getSessionStorageSafe(), 'pool_confirmed_pledge', pending.orderId); } catch (_error) {}
-          writeCheckoutConfirmation(null);
-          writeActiveCustomCheckoutOrderId('');
-          const prefix = getCurrentLang() === 'en' ? '' : `/${encodeURIComponent(getCurrentLang())}`;
-          redirectWindow(`${prefix}/pledge-success/?orderId=${encodeURIComponent(pending.orderId)}`);
-          return;
+        confirmationDelayed = true;
+        renderFirstPartyCart();
+      }, 20_000);
+      try {
+        // Six bounded attempts fit the server's per-order recovery rate limit.
+        // A successful write is authoritative even while KV summary reads are stale.
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          if (!isCurrentProviderInstance()) return;
+          const recovery = await recoverCompletedFirstPartyCheckout(pending.orderId, pending.sessionId);
+          const persisted = recovery.ok || (await fetchFirstPartySuccessSummary(pending.orderId))?.persisted === true;
+          if (!isCurrentProviderInstance()) return;
+          if (persisted) {
+            const slugs = getFirstPartyCampaignSlugs(store.getState()?.cart?.items?.items);
+            markLiveCampaignRefreshNeeded(slugs);
+            invalidateLiveCampaignCaches(slugs);
+            try { writeTimedStorageValue(getSessionStorageSafe(), 'pool_confirmed_pledge', pending.orderId); } catch (_error) {}
+            retireConfirmedCart(pending.orderId);
+            writeCheckoutConfirmation(null);
+            const prefix = getCurrentLang() === 'en' ? '' : `/${encodeURIComponent(getCurrentLang())}`;
+            redirectWindow(`${prefix}/pledge-success/?orderId=${encodeURIComponent(pending.orderId)}`);
+            return;
+          }
+          const retryable = recovery.payload?.retryable ?? (recovery.payload?.status === 'open');
+        if ((recovery.status === 409 && !retryable) || recovery.status === 400 || recovery.status === 429) break;
+          if (attempt < 5) await new Promise((resolve) => window.setTimeout(resolve, 1500 * (attempt + 1)));
         }
-        if ((recovery.status === 409 && !recovery.payload?.retryable) || recovery.status === 400 || recovery.status === 429) break;
-        if (attempt < 5) await new Promise((resolve) => window.setTimeout(resolve, 1500 * (attempt + 1)));
+      } finally {
+        window.clearTimeout(delayNotice);
+        confirmationDelayed = false;
       }
       checkoutUiState.status = 'idle';
-      setCheckoutUiError(getRuntimeMessage('cart.confirmationUnavailable', 'We could not confirm your pledge yet. Your saved attempt is protected. Check its status again or contact support with the reference above.'));
+      renderFirstPartyCart();
       syncCustomCheckoutConfirmButton();
     }
 
     async function confirmCustomCheckout() {
+      if (reconcileCompletedCart()) return;
       if (isCustomCheckoutBusy()) return;
       if (checkoutUiState.customCheckout?.paymentSaved || readCheckoutConfirmation()) {
         await finishSavedCheckout();
@@ -5608,6 +5721,7 @@
     }
 
     async function startFirstPartyCheckout() {
+      if (reconcileCompletedCart()) return;
       if (checkoutUiState.customCheckout?.paymentSaved || readCheckoutConfirmation()) { await finishSavedCheckout(); return; }
       syncCheckoutAddressCheck();
       if (getCheckoutDetailsMessage()) { syncCheckoutStartButton(); return; }
@@ -5758,7 +5872,7 @@
           if (data?.orderId) await abandonActiveCustomCheckoutIntent(data.orderId);
           return;
         }
-        writeFirstPartyCheckoutSnapshot(store.getState());
+        writeFirstPartyCheckoutSnapshot(state, data.orderId);
         setPendingPledgeFlag();
 
         if (data?.checkoutUiMode === 'custom') {
@@ -6621,7 +6735,7 @@
         nextShippingSignature !== lastCustomCheckoutShippingSignature;
 
       lastCustomCheckoutShippingSignature = nextShippingSignature;
-      writePersistedFirstPartyCartState(state);
+      if (!applyingSharedCart) writePersistedFirstPartyCartState(state);
       if (suppressDrawerRerender && isCartOpen && currentRoute !== CHECKOUT_VIEW_ROUTE) {
         syncFirstPartyCartTipUI();
         return;
@@ -6633,21 +6747,24 @@
       }
     });
 
+    window.addEventListener('storage', (event) => {
+      if (event.key === CART_COMPLETION_KEY) reconcileCompletedCart();
+    });
+    window.addEventListener('pageshow', reconcileCompletedCart);
+
     if (!isPledgeSuccessPath()) {
       restoreSavedCheckoutIntoCartState();
     }
 
     if (isPledgeSuccessPath()) {
-      if (new URLSearchParams(window.location.search).get('orderId') === readCheckoutConfirmation()?.orderId) writeCheckoutConfirmation(null);
       const successSnapshot = readFirstPartyCheckoutSnapshot();
       invalidateLiveCampaignCaches(getFirstPartyCampaignSlugs(successSnapshot?.cart?.items));
       renderSuccessSummaryCard();
       const clearConfirmedCheckout = function() {
-        clearPersistedFirstPartyCartState();
-        clearFirstPartyCheckoutSnapshot();
-        clearPendingPledgeFlag();
-        writeActiveCustomCheckoutOrderId('');
-        writeCheckoutConfirmation(null);
+        const orderId = new URLSearchParams(window.location.search).get('orderId');
+        if (!isFirstPartyOrderId(orderId)) return;
+        retireConfirmedCart(orderId);
+        reconcileCompletedCart();
       };
       if (window.__poolPledgeConfirmedOrderId) clearConfirmedCheckout();
       else window.addEventListener('pool:pledge-confirmed', clearConfirmedCheckout, { once: true });

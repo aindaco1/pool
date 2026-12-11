@@ -7591,9 +7591,12 @@ async function handleFirstPartyCheckoutComplete(request, env, ctx) {
     }, 200, env);
   }
 
-  const stripe = createPoolStripeClient(env, { intent: 'checkout_complete' });
-
   try {
+    const bundleManifest = await loadCheckoutBundleManifest(env, orderId);
+    if (bundleManifest?.confirmedAt && bundleManifest.orderId === orderId && bundleManifest.confirmedSessionId === sessionId) {
+      return privateJsonResponse({ success: true, recovered: false, persisted: true, orderId }, 200, env);
+    }
+    const stripe = createPoolStripeClient(env, { intent: 'checkout_complete' });
     const session = await retrieveCompletedCheckoutSession(stripe, sessionId);
     if (!session) {
       return privateJsonResponse({ error: 'Checkout session not found' }, 404, env);
@@ -7606,6 +7609,7 @@ async function handleFirstPartyCheckoutComplete(request, env, ctx) {
     if (session.status !== 'complete') {
       return privateJsonResponse({
         error: 'Checkout session is not complete',
+        retryable: session.status === 'open',
         persisted: false,
         status: session.status
       }, 409, env);
@@ -7615,7 +7619,6 @@ async function handleFirstPartyCheckoutComplete(request, env, ctx) {
       return privateJsonResponse({ error: 'Session is not a setup mode session' }, 400, env);
     }
     const metadata = session.metadata || {};
-    const bundleManifest = await loadCheckoutBundleManifest(env, orderId);
     const setupIntentId = session.setup_intent;
     const normalizedTipPercent = metadata.tipPercent === undefined || metadata.tipPercent === null || metadata.tipPercent === ''
       ? 0
@@ -7988,6 +7991,7 @@ async function persistFirstPartyCheckoutBundle({
 
   await persistCheckoutBundleManifest(env, orderId, {
     ...bundleManifest,
+    confirmedSessionId: session.id,
     confirmedAt: new Date().toISOString(),
     confirmedCampaigns
   });

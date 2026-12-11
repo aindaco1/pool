@@ -7,6 +7,11 @@
   const orderId = params.get('orderId') || '';
   const workerBase = panel.dataset.workerBase;
   const retry = panel.querySelector('[data-pledge-confirmation-retry]');
+  const title = panel.querySelector('h1[data-delayed]');
+  const checkingTitle = title?.textContent;
+  const message = panel.querySelector('[data-pledge-confirmation-message]');
+  const help = panel.querySelector('[data-pledge-confirmation-help]');
+  const spinner = panel.querySelector('.pledge-confirmation-spinner');
   const reference = panel.querySelector('[data-pledge-confirmation-reference]');
   reference.textContent = orderId;
   let sessionId = params.get('session_id') || '';
@@ -33,7 +38,12 @@
   function confirmed() {
     panel.hidden = true;
     document.querySelector('[data-pledge-confirmed]').hidden = false;
-    try { sessionStorage.removeItem('pool_checkout_confirmation'); } catch (_error) {}
+    try {
+      sessionStorage.setItem('pool_confirmed_pledge', JSON.stringify({ value: orderId, savedAt: Date.now() }));
+      if (JSON.parse(readStored('pool_checkout_confirmation') || 'null')?.orderId === orderId) {
+        sessionStorage.removeItem('pool_checkout_confirmation');
+      }
+    } catch (_error) {}
     window.__poolPledgeConfirmedOrderId = orderId;
     window.dispatchEvent(new CustomEvent('pool:pledge-confirmed', { detail: { orderId } }));
     try {
@@ -43,28 +53,56 @@
       }
     } catch (_error) {}
   }
+  async function readStatus(path, init) {
+    try {
+      const response = await fetch(workerBase + path, { ...init, cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      const payload = await response.json();
+      const retryable = payload.retryable ?? (payload.status === 'open');
+      return {
+        saved: response.ok && payload.orderId === orderId && payload.persisted === true,
+        stop: response.status === 400 || response.status === 429 || (response.status === 409 && !retryable)
+      };
+    } catch (_error) { return { saved: false }; }
+  }
+
   async function check() {
-    if (checking || !/^pool-intent-[a-zA-Z0-9-]+$/.test(orderId) || !workerBase) return;
+    if (checking) return;
     checking = true;
     retry.disabled = true;
+    if (title) title.textContent = checkingTitle;
+    if (spinner) spinner.hidden = false;
+    if (help) help.hidden = true;
+    if (message) message.textContent = message.dataset.checking;
+    const delayNotice = window.setTimeout(() => {
+      if (title) title.textContent = title.dataset.delayed;
+      if (message?.dataset.continuing) message.textContent = message.dataset.continuing;
+    }, 20_000);
     try {
+      if (!/^pool-intent-[a-zA-Z0-9-]+$/.test(orderId) || !workerBase) return;
       if (readStored('pool_confirmed_pledge') === orderId) { confirmed(); return; }
-      const response = await fetch(`${workerBase}/checkout-intent/summary?orderId=${encodeURIComponent(orderId)}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) });
-      const summary = response.ok ? await response.json() : null;
-      if (summary?.persisted === true) { confirmed(); return; }
-      if (sessionId) {
-        const completion = await fetch(`${workerBase}/checkout-intent/complete`, {
-          method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(8000),
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId, sessionId })
-        });
-        const result = completion.ok ? await completion.json() : null;
-        if (result?.persisted === true) { confirmed(); return; }
+      for (const delay of [0, 750, 1500]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        let completion;
+        if (sessionId) {
+          completion = await readStatus('/checkout-intent/complete', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId, sessionId })
+          });
+          if (completion.saved) { confirmed(); return; }
+        }
+        const summary = await readStatus('/checkout-intent/summary?orderId=' + encodeURIComponent(orderId));
+        if (summary.saved) { confirmed(); return; }
+        if (summary.stop || completion?.stop) break;
       }
-    } catch (_error) {
-      // Keep the explicit unconfirmed state and same-session retry available.
     } finally {
+      window.clearTimeout(delayNotice);
       checking = false;
       retry.disabled = false;
+      if (spinner) spinner.hidden = true;
+      if (!panel.hidden) {
+        if (title) title.textContent = title.dataset.delayed;
+        if (message) message.textContent = message.dataset.waiting;
+        if (help) help.hidden = false;
+      }
     }
   }
   retry.addEventListener('click', check);
