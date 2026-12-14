@@ -3387,13 +3387,16 @@ describe('Worker business logic hardening', () => {
   });
 
 
-  it('blocks old card links and only books a verified hosted payment once with one durable receipt', async () => {
-    const env = createEnv({ EMAIL_OUTBOX_ENABLED: 'true' });
+  it.each(['hosted', 'manage'])('blocks old card links and only books a verified %s payment once with one durable receipt', async channel => {
+    const env = createEnv({ EMAIL_OUTBOX_ENABLED: 'true', ...(channel === 'manage' ? {
+      SETTLEMENT_COORDINATOR: { idFromName: (slug: string) => slug,
+        get: () => ({ fetch: async () => Response.json({ ok: true, owner: 'test', state: { sessionId: 'cs_a' } }) }) }
+    } : {}) });
     const pledge = { orderId: 'held', campaignSlug: 'hand-relations', email: 'a@example.com',
       charged: false, pledgeStatus: 'payment_failed', amount: 8489, subtotal: 7500, tipAmount: 225, tipPercent: 3,
       tax: 464, shipping: 300, stripeCustomerId: 'cus_a', paymentRecovery: { amount: 8489 } };
     await env.PLEDGES.put('pledge:held', JSON.stringify(pledge));
-    await env.PLEDGES.put('recovery-session:v1:held', 'cs_a');
+    await env.PLEDGES.put('recovery-session:v1:held', channel === 'hosted' ? 'cs_a' : 'cs_old');
     const metadata = { orderId: 'held', campaignSlug: 'hand-relations' };
     const post = (path: string, body: unknown) => worker.fetch(new Request('https://pool.test' + path, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 'sig_test' }, body: JSON.stringify(body)
@@ -3404,7 +3407,7 @@ describe('Worker business logic hardening', () => {
       { id, type: 'checkout.session.completed', livemode: false, data: { object } });
     expect((await callback('evt_old', { mode: 'setup', metadata: { ...metadata, isPaymentUpdate: 'true' } })).status).toBe(200);
     const session = { id: 'cs_a', mode: 'payment', customer: 'cus_a', amount_total: 8489, currency: 'usd',
-      status: 'complete', payment_status: 'paid', payment_intent: 'pi_a', metadata: { ...metadata, recovery: 'failed_pair' } };
+      status: 'complete', payment_status: 'paid', payment_intent: 'pi_a', metadata: { ...metadata, recovery: 'failed_pair', channel } };
     expect((await callback('evt_wrong', { ...session, id: 'cs_wrong' })).status).toBe(409);
     expect(await env.PLEDGES.get('pledge:held', { type: 'json' })).toEqual(pledge);
     mockStripeClient.paymentIntents.retrieve.mockResolvedValueOnce({ id: 'pi_a', status: 'succeeded', customer: 'cus_a',

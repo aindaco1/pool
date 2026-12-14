@@ -187,6 +187,10 @@ Includes:
 
 Payment method updates remain available after the campaign deadline so supporters can recover failed cards.
 
+### Corrected pledge
+
+A super admin can request one transactional `payment_recovery` email per [corrected pair](PAYMENT_PROCESSOR.md#recovering-one-of-two-failed-pledges). It shows the original reward, tax, shipping, tip and amount due, explains the retry hold and links to the signed Manage Pledge page. It contains no Stripe checkout URL. The outbox checks the unpaid original and canceled duplicate again before delivery. A queued request is separate from provider acceptance, delivery and payment confirmation.
+
 ### Charge Success
 
 Sent when settlement successfully charges a pledge.

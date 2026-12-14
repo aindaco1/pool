@@ -38,6 +38,7 @@ const TEMPLATE_SENDERS = Object.freeze({
   pledge_modified: 'sendPledgeModifiedEmail',
   pledge_cancelled: 'sendPledgeCancelledEmail',
   payment_failed: 'sendPaymentFailedEmail',
+  payment_recovery: 'sendPaymentRecoveryEmail',
   charge_success: 'sendChargeSuccessEmail',
   diary: 'sendDiaryUpdateEmail',
   milestone: 'sendMilestoneEmail',
@@ -102,7 +103,7 @@ export async function enqueueEmailOutbox(env, {
   if (['accepted', 'delivered'].includes(delivered?.status) || existing?.status === 'sent') {
     return { sent: true, queued: false, deduped: true, jobId, providerId: delivered?.providerId || '' };
   }
-  if (['milestone', 'supporter'].includes(kind) && ['bounced', 'complained', 'suppressed', 'failed', 'expired'].includes(delivered?.status)) {
+  if (['milestone', 'supporter', 'payment_recovery'].includes(kind) && ['bounced', 'complained', 'suppressed', 'failed', 'expired'].includes(delivered?.status)) {
     return { sent: false, queued: false, deduped: true, jobId, terminalStatus: delivered.status };
   }
   if (delivered?.status === 'ambiguous' || delivered?.retryWindowClosedAt) {
@@ -149,6 +150,16 @@ async function renderProviderPayload(env, job) {
 }
 
 async function isStalePaymentNotice(env, job) {
+  if (job.kind === 'payment_recovery') {
+    const { orderId, duplicateOrderId, campaignSlug, amount, email } = job.payload;
+    const [kept, duplicate] = await Promise.all([orderId, duplicateOrderId].map(id =>
+      env.PLEDGES.get(`pledge:${id}`, { type: 'json' })));
+    return kept?.pledgeStatus !== 'payment_failed' || kept.charged !== false || kept.stripePaymentIntentId ||
+      kept.stripeChargeId || kept.orderId !== orderId || kept.campaignSlug !== campaignSlug || kept.email !== email ||
+      kept.amount !== amount || kept.paymentRecovery?.amount !== amount ||
+      kept.paymentRecovery.duplicateOrderId !== duplicateOrderId || duplicate?.pledgeStatus !== 'cancelled' ||
+      duplicate.duplicateWithdrawal?.keptOrderId !== orderId || duplicate.charged !== false;
+  }
   if (job.kind !== 'payment_failed') return false;
   for (const id of job.payload?.orderIds || []) {
     const pledge = await env.PLEDGES.get(`pledge:${id}`, { type: 'json' });

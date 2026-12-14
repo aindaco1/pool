@@ -49,6 +49,7 @@
   var reportCampaign = document.getElementById('admin-report-campaign');
   var pairPanel = document.getElementById('admin-pair');
   var pairEmail = document.getElementById('admin-pair-email');
+  var pairSend = document.getElementById('admin-pair-send');
   var pairApply = document.getElementById('admin-pair-apply');
   var pairDownload = document.getElementById('admin-pair-download');
   var pairOpen = document.getElementById('admin-pair-open');
@@ -1031,7 +1032,7 @@
     if (!pairPanel) return;
     pairReview = null;
     pairUrl = '';
-    pairApply.hidden = pairDownload.hidden = pairOpen.hidden = true;
+    pairSend.hidden = pairApply.hidden = pairDownload.hidden = pairOpen.hidden = true;
     pairOpen.removeAttribute('href');
     setText(pairStatus, '');
   }
@@ -10301,12 +10302,13 @@
     }
   }
 
-  async function resolveFailedPair(apply) {
+  async function resolveFailedPair(mode) {
+    var reviewed = mode !== 'preview';
     var slug = reportCampaign.value;
     var email = pairEmail.value.trim();
     var review = pairReview;
     resetPairReview();
-    if (!slug || slug === 'all' || (apply && (review?.slug !== slug || review?.email !== email))) {
+    if (!slug || slug === 'all' || (reviewed && (review?.slug !== slug || review?.email !== email))) {
       setText(pairStatus, t('pair_choose', 'Select one campaign above.'));
       return;
     }
@@ -10314,21 +10316,34 @@
     preview.disabled = pairEmail.disabled = reportCampaign.disabled = true;
     setText(pairStatus, t('pair_checking', 'Checking both pledges with Stripe…'));
     try {
-      var body = { failedPair: true, supporterEmail: email, mode: apply ? 'apply' : 'preview' };
-      if (apply) Object.assign(body, { orderId: review.orderId, keptOrderId: review.keptOrderId,
+      var body = { failedPair: true, supporterEmail: email, mode: mode };
+      if (reviewed) Object.assign(body, { orderId: review.orderId, keptOrderId: review.keptOrderId,
         expectedAmount: review.amount, keptAmount: review.keptAmount });
       var data = await requestJson('/admin/reconciliation/' + encodeURIComponent(slug) + '/withdraw-duplicate',
         { method: 'POST', body: JSON.stringify(body) });
       if (currentUser?.role !== 'super_admin' || reportCampaign.value !== slug) return;
-      if (!apply && data.eligible) {
+      if (mode === 'email' && data.keptAmount === review.keptAmount && (data.queued || data.deduped)) {
+        setText(pairStatus, data.deduped
+          ? t('pair_exists', 'This payment email was already requested. Check delivery.')
+          : t('pair_queued', 'Payment email for %{kept} queued. Check delivery before following up.', { kept: formatMoneyExact(data.keptAmount) }));
+      } else if (!reviewed && data.eligible) {
         pairReview = Object.assign({}, data, { slug: slug, email: email });
+        if (data.canEmail) {
+          setText(pairStatus, t('pair_ready', 'Send a payment email for %{kept}.', {
+            tier: data.tierName, kept: formatMoneyExact(data.keptAmount), tip: formatMoneyExact(data.tip)
+          }));
+          pairSend.hidden = false;
+          return;
+        }
         setText(pairStatus, t('pair_review', 'Keep %{tier} for %{kept}. Withdraw %{amount}.', {
           tier: data.tierName, kept: formatMoneyExact(data.keptAmount), tip: formatMoneyExact(data.tip),
           amount: formatMoneyExact(data.amount)
         }));
         pairApply.hidden = false;
-      } else if (apply && data.held && data.duplicateStatus === 'cancelled' && data.keptAmount === review.keptAmount &&
+      } else if (mode === 'apply' && data.held && data.duplicateStatus === 'cancelled' && data.keptAmount === review.keptAmount &&
           data.paymentUrl?.startsWith('https://checkout.stripe.com/')) {
+        pairReview = Object.assign({}, data, { slug: slug, email: email });
+        pairSend.hidden = !data.canEmail;
         pairUrl = data.paymentUrl;
         pairOpen.href = pairUrl;
         pairDownload.hidden = pairOpen.hidden = false;
@@ -11020,9 +11035,10 @@
     reportCampaign.addEventListener('change', resetPairReview);
     document.getElementById('admin-pair-form').addEventListener('submit', function(event) {
       event.preventDefault();
-      resolveFailedPair(false);
+      resolveFailedPair('preview');
     });
-    pairApply.addEventListener('click', function() { resolveFailedPair(true); });
+    pairApply.addEventListener('click', function() { resolveFailedPair('apply'); });
+    pairSend.addEventListener('click', function() { resolveFailedPair('email'); });
     pairDownload.addEventListener('click', function() {
       if (pairUrl) downloadBlobResult({ blob: new Blob([pairUrl + '\n'], { type: 'text/plain' }) }, 'pledge-payment-link.txt');
     });

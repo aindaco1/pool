@@ -1455,6 +1455,31 @@ export async function sendPaymentFailedEmail(env, { email, campaignSlug, campaig
   });
 }
 
+export async function sendPaymentRecoveryEmail(env, pledge) {
+  configureEmailLogging(env);
+  const { email, campaignTitle, amount, preferredLang, token, pledgeItems } = pledge;
+  const { t } = await getEmailTranslator(env, preferredLang);
+  const theme = getEmailTheme(env);
+  const manageUrl = safeSiteUrl(`${getLocalizedPath('/manage/', preferredLang)}?t=${encodeURIComponent(token)}`, env.SITE_BASE);
+  const heading = t('payment_recovery.heading', 'Your corrected pledge');
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="${getEmailBodyStyle(theme)}">
+  ${renderEmailHeader(theme, escapeHtml(heading))}
+  <p>${escapeHtml(t('payment_recovery.intro', 'We canceled the duplicate pledge for %{campaign}. You haven’t been charged. Here’s your original pledge.', { campaign: campaignTitle }))}</p>
+  ${pledgeItems ? renderPledgeItems(pledgeItems, t, theme) : ''}
+  ${renderAmountBreakdown(env, { ...pledge, totalLabel: t('common.amount_due', 'Amount due'), totalAmount: amount }, t)}
+  <p>${escapeHtml(t('payment_recovery.body', 'Automatic retries are paused. Please ignore earlier payment reminders. You can use a different card and confirm a single payment on your pledge page.'))}</p>
+  <div style="text-align: center; margin: 24px 0;">
+    <a href="${manageUrl}" style="${getEmailPrimaryButtonStyle(theme)}">${escapeHtml(t('payment_recovery.action', 'Review and pay $%{amount}', { amount: (amount / 100).toFixed(2) }))}</a>
+  </div>
+  <div style="${getEmailFooterStyle(theme)}">${escapeHtml(t('payment_failed.footer', 'If you have questions, reply to this email.'))}</div>
+</body></html>`;
+  return sendResendEmail(env, {
+    from: getPledgesEmailFrom(env), to: email, subject: buildEmailSubject(heading, campaignTitle), html
+  });
+}
+
 /**
  * Send charge success email after campaign settlement
  */

@@ -55,6 +55,26 @@ describe('SettlementCoordinator', () => {
     expect((await callCoordinator(coordinator, '/claim', { owner: 'next' })).body.heldOrderIds).toEqual(pair.orderIds);
   });
 
+  it('pins a pending payment to the held original and rejects stale replacements', async () => {
+    const coordinator = new SettlementCoordinator(new MockDurableObjectState() as never, {} as never);
+    const call = (action: string, options = {}) => callCoordinator(coordinator, '/recovery-session', {
+      orderId: 'original', duplicateOrderId: 'later', action, previousId: 'cs_old', ...options
+    });
+    await callCoordinator(coordinator, '/claim', {});
+    expect((await call('reserve')).status).toBe(409);
+    await callCoordinator(coordinator, '/hold-pair', { orderIds: ['original', 'later'] });
+    expect((await call('reserve', { owner: 'rival' })).status).toBe(409);
+    expect((await call('reserve', { orderId: 'later', duplicateOrderId: 'original' })).status).toBe(409);
+    const pending = await call('reserve');
+    expect(pending.status).toBe(200);
+    expect(await call('reserve')).toEqual(pending);
+    expect((await call('bind', { sessionId: 'cs_next' })).status).toBe(200);
+    expect((await call('bind', { sessionId: 'cs_wrong' })).status).toBe(409);
+    expect((await call('reserve')).status).toBe(409);
+    expect((await call('read')).body.state.sessionId).toBe('cs_next');
+    expect((await call('reserve', { previousId: 'cs_next' })).status).toBe(200);
+  });
+
   it('serializes settlement claims per campaign owner', async () => {
     const coordinator = new SettlementCoordinator(new MockDurableObjectState() as never, {} as never);
 

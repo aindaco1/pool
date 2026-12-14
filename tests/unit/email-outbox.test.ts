@@ -63,6 +63,32 @@ function retryWindowReceipt() {
 describe('durable Resend email outbox', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it.each([false, true])('renders a single corrected balance and suppresses it if already paid (%s)', async paid => {
+    const kv = new MemoryKV();
+    const env = baseEnv(kv);
+    const payload = { orderId: 'a', duplicateOrderId: 'b', email: 'backer@example.com', campaignSlug: 'demo',
+      campaignTitle: 'Demo', subtotal: 7500, tax: 464, shipping: 300, tipAmount: 225, tipPercent: 3,
+      amount: 8489, token: 'fixture' };
+    await enqueueEmailOutbox(env, { kind: 'payment_recovery', dedupeKey: 'a', payload });
+    await kv.put('pledge:a', JSON.stringify({ ...payload, charged: paid, pledgeStatus: paid ? 'charged' : 'payment_failed',
+      paymentRecovery: { duplicateOrderId: 'b', amount: 8489 } }));
+    await kv.put('pledge:b', JSON.stringify({ charged: false, pledgeStatus: 'cancelled', duplicateWithdrawal: { keptOrderId: 'a' } }));
+    const send = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ id: 'email_123' }));
+    vi.stubGlobal('fetch', send);
+    const result = await processEmailOutbox(env);
+    expect(result.suppressed).toBe(Number(paid));
+    if (paid) return expect(send).not.toHaveBeenCalled();
+    expect(result.sent).toBe(1);
+    const body = JSON.parse(String(send.mock.calls[0][1]?.body));
+    expect(body.subject).toContain('Your corrected pledge');
+    for (const part of [body.text, body.html]) {
+      expect(part).toContain('https://pool.test/manage/?t=fixture');
+      expect(part).toContain('$84.89');
+      expect(part).toContain('$2.25');
+      expect(part).not.toContain('checkout.stripe.com');
+    }
+  });
+
   it('deduplicates enqueue operations and sends a frozen payload with a stable provider key', async () => {
     const kv = new MemoryKV();
     const env = baseEnv(kv);
