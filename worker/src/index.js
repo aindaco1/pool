@@ -21,6 +21,7 @@ import { renderEditorInlineMarkdown as renderSharedInlineMarkdown } from "../../
  *   GET  /pledges            - Get all pledges for user
  *   POST /pledge/cancel      - Cancel a pledge
  *   POST /pledge/modify      - Modify pledge tier/amount
+ *   POST /pledge/recovery/start - Open the corrected one-time payment form
  *   POST /pledge/payment-method/start - Update payment method
  *   GET  /votes              - Get voting status
  *   POST /votes              - Cast a vote
@@ -104,7 +105,7 @@ import {
   CAMPAIGN_EMAIL_SUPPRESSION_PREFIX
 } from './email-outbox.js';
 import { handleGetVotes, handlePostVote } from './routes/votes.js';
-import { verifyDuplicatePaymentEvidence, duplicateWithdrawalConflict, matchesRecoverySession, recoveryCheckout } from './duplicate-withdrawal.js';
+import { verifyDuplicatePaymentEvidence, duplicateWithdrawalConflict, matchesRecoverySession, recoveryCheckout, payableRecovery, unpaidRecovery, onsiteRecoveryCheckout } from './duplicate-withdrawal.js';
 import { verifyStripeSignature, createStripeClient, listCustomerIntents } from './stripe.js';
 import { resolvePaymentCustomer } from './payment-customer.js';
 import {
@@ -5914,11 +5915,12 @@ export default {
         return withObservedOperation(env, ctx, 'pledge_modify', () => handleModifyPledge(request, env));
       }
 
-      if (path === '/pledge/payment-method/start' && method === 'POST') {
+      if ((path === '/pledge/payment-method/start' || path === '/pledge/recovery/start') && method === 'POST') {
         const bodyLimit = requireBodySizeWithinLimit(request, env, MAX_STANDARD_JSON_BODY_BYTES, { privateResponse: true });
         if (!bodyLimit.ok) return bodyLimit.response;
         const rl = await checkRateLimit(request, env, RATE_LIMITS.pledgeWrite);
         if (!rl.allowed) return rl.response;
+        if (path === '/pledge/recovery/start') return handleRecoveryStart(request, env);
         return withObservedOperation(env, ctx, 'pledge_payment_method_start', () => handleUpdatePaymentMethod(request, env));
       }
 
@@ -8187,7 +8189,7 @@ async function handleStripeWebhook(request, env, ctx) {
   try {
     const pledge = await env.PLEDGES?.get(`pledge:${metadata.orderId}`, { type: 'json' });
     if (recovery) {
-      if (!await completeRecoveryPayment(env, pledge, event.data.object)) {
+      if (!await completeRecoveryPayment(env, pledge, event.data.object, lock)) {
         return finishWebhook(jsonResponse({ error: 'Recovery payment requires reconciliation' }, 409), 'recovery_mismatch');
       }
       await markStripeEventProcessed();
@@ -8234,11 +8236,25 @@ function recoverySessionKey(orderId) {
   return `recovery-session:v1:${orderId}`;
 }
 
-async function completeRecoveryPayment(env, pledge, session) {
+function recoveryCoordinator(env, pledge, lock) {
+  return async (action, previousId, sessionId) => {
+    const { response, body } = await callSettlementCoordinator(env, pledge.campaignSlug, '/recovery-session', {
+      owner: lock.owner, orderId: pledge.orderId, duplicateOrderId: pledge.paymentRecovery.duplicateOrderId,
+      action, previousId, sessionId
+    });
+    if (!response.ok || !body.ok || body.state === undefined) throw new Error('Payment hold unavailable');
+    return body.state;
+  };
+}
+
+async function completeRecoveryPayment(env, pledge, session, lock) {
   if (!pledge?.paymentRecovery || !matchesRecoverySession(session, pledge) ||
       session.status !== 'complete' || session.payment_status !== 'paid' ||
-      pledge.paymentRecovery.amount !== pledge.amount || !session.payment_intent ||
-      await env.PLEDGES.get(recoverySessionKey(pledge.orderId)) !== session.id) return false;
+      pledge.paymentRecovery.amount !== pledge.amount || !session.payment_intent) return false;
+  const boundId = session.metadata.channel === 'manage'
+    ? (await recoveryCoordinator(env, pledge, lock)('read'))?.sessionId
+    : await env.PLEDGES.get(recoverySessionKey(pledge.orderId));
+  if (boundId !== session.id) return false;
   const { campaignSlug, orderId, email } = pledge;
   const paymentId = stripeObjectId(session.payment_intent);
   if (pledge.charged) {
@@ -8854,6 +8870,7 @@ async function handleGetPledge(request, env) {
         billingAddress: pledgeData.billingAddress || null,
         canModify: canChange,
         canCancel: canChange,
+        ...(payableRecovery(pledgeData) && resolveCheckoutUiRuntime(env).usingCustomCheckoutUi ? { canPay: true } : {}),
         canUpdatePaymentMethod: !pledgeData.charged && !pledgeData.paymentRecovery && pledgeData.pledgeStatus !== 'cancelled',
         deadlinePassed
       });
@@ -8915,6 +8932,7 @@ async function handleGetPledges(request, env) {
         shippingAddress: pledgeData.shippingAddress || null,
         canModify: canChange,
         canCancel: canChange,
+        ...(payableRecovery(pledgeData) && resolveCheckoutUiRuntime(env).usingCustomCheckoutUi ? { canPay: true } : {}),
         canUpdatePaymentMethod: !pledgeData.charged && !pledgeData.paymentRecovery && pledgeData.pledgeStatus !== 'cancelled',
         deadlinePassed
       });
@@ -9491,6 +9509,61 @@ async function handleModifyPledge(request, env) {
     newAmount: canonicalContribution.totals.amount,
     campaignSlug
   });
+}
+
+async function handleRecoveryStart(request, env) {
+  const trusted = requireTrustedSiteOrigin(request, env);
+  if (!trusted.ok) return trusted.response;
+  const parsed = await parseJsonRequestBody(request, env, { maxBytes: 4096, privateResponse: true });
+  if (!parsed.ok) return parsed.response;
+  const { token, orderId, amount } = parsed.body || {};
+  const scope = token && await verifyToken(env.MAGIC_LINK_SECRET, token, env);
+  const reply = (body, status) => privateJsonResponse(body, status, env);
+  if (!scope?.orderId || scope.orderId !== orderId || !scope.email || !isValidSlug(scope.campaignSlug)) {
+    return reply({ error: 'Invalid or expired pledge link.' }, 401);
+  }
+  const { campaignSlug } = scope;
+  const { stripePublishableKey } = resolveCheckoutUiRuntime(env);
+  const blocked = () => reply({ error: 'Payment unavailable. Refresh your pledge or contact support.' }, 409);
+  if (!stripePublishableKey || !hasSettlementCoordinator(env)) return blocked();
+  const lock = await acquireSettlementLock(env, campaignSlug, { reason: 'pledge_recovery' });
+  if (!lock.ok) return blocked();
+  try {
+    const kept = await env.PLEDGES.get(`pledge:${orderId}`, { type: 'json' });
+    if (!payableRecovery(kept) || kept.orderId !== orderId || kept.campaignSlug !== campaignSlug ||
+        kept.email?.toLowerCase() !== scope.email.toLowerCase() || kept.amount !== amount) return blocked();
+    const { duplicateOrderId } = kept.paymentRecovery;
+    const [duplicate, campaign, stats] = await Promise.all([
+      env.PLEDGES.get(`pledge:${duplicateOrderId}`, { type: 'json' }), getCampaign(env, campaignSlug),
+      getCampaignStats(env, campaignSlug)
+    ]);
+    if (duplicate?.orderId !== duplicateOrderId || duplicate.pledgeStatus !== 'cancelled' ||
+        duplicate.amount !== kept.paymentRecovery.duplicateAmount ||
+        duplicateWithdrawalConflict(duplicate, kept, campaignSlug, true) ||
+        !campaign?.goal_deadline || !isDeadlinePassed(campaign.goal_deadline, env) ||
+        !(campaign.goal_amount > 0 && stats?.pledgedAmount >= campaign.goal_amount * 100)) return blocked();
+    const coordinate = recoveryCoordinator(env, kept, lock);
+    const state = await coordinate('read');
+    const id = state?.sessionId || state?.previousId || await env.PLEDGES.get(recoverySessionKey(orderId));
+    if (!id) return blocked();
+    const stripe = createPoolStripeClient(env, { intent: 'start_recovery', campaignSlug, orderId });
+    const groups = await readWithdrawalRecords(env, `${SETTLEMENT_GROUP_PREFIX}${campaignSlug}:`);
+    // A reserve without a binding can only resume the same idempotent create.
+    kept.paymentRecovery.sessionId = state && !state.sessionId ? null : id;
+    if (await verifyDuplicatePaymentEvidence(stripe, duplicate, kept, groups,
+      customer => listCustomerIntents(getStripeKey(env), customer))) return blocked();
+    kept.paymentRecovery.sessionId = id;
+    const returnToken = await generateToken(env.MAGIC_LINK_SECRET, { orderId, email: kept.email, campaignSlug },
+      90, kept.paymentRecovery.startedAt);
+    const returnUrl = getLocalizedSiteUrl(env, `/manage/?t=${returnToken}`, kept.preferredLang);
+    const session = await onsiteRecoveryCheckout(stripe, kept, campaign.title || campaignSlug, returnUrl, state, coordinate);
+    if (!session) return blocked();
+    return reply({ orderId, amount: kept.amount, publishableKey: stripePublishableKey, clientSecret: session.client_secret }, 200);
+  } catch {
+    return blocked();
+  } finally {
+    await releaseSettlementLockQuietly(env, campaignSlug, lock, 'pledge recovery');
+  }
 }
 
 async function handleUpdatePaymentMethod(request, env) {
@@ -10187,7 +10260,7 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
     const original = pair[0];
     const laterId = pair[1]?.orderId || original?.paymentRecovery?.duplicateOrderId;
     if (pledges.length !== ids.length || !laterId || pair.length > 2 ||
-        (mode === 'apply' && (orderId !== laterId || keptOrderId !== original.orderId || keptAmount !== original.amount))) {
+        (mode !== 'preview' && (orderId !== laterId || keptOrderId !== original.orderId || keptAmount !== original.amount))) {
       return reply({ error: 'Review the two matching orders again.' }, 409);
     }
     if (mode === 'preview') {
@@ -10197,7 +10270,7 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
     }
   }
   if (![orderId, keptOrderId].every(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)) ||
-      orderId === keptOrderId || !['preview', 'apply'].includes(mode) || !Number.isSafeInteger(expectedAmount)) {
+      orderId === keptOrderId || (!['preview', 'apply'].includes(mode) && !(failedPair && mode === 'email')) || !Number.isSafeInteger(expectedAmount)) {
     return reply({ error: 'Two order IDs, expected amount in cents and an explicit mode are required.' }, 400);
   }
   if (!hasSettlementCoordinator(env)) return reply({ error: 'Settlement coordinator unavailable.' }, 503);
@@ -10212,7 +10285,7 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
     const conflict = duplicateWithdrawalConflict(duplicate, kept, campaignSlug, failedPair);
     if (conflict) return reply({ error: conflict }, 409);
     if (failedPair && (kept.email.toLowerCase() !== supporterEmail.trim().toLowerCase() ||
-        (mode === 'apply' && keptAmount !== kept.amount))) return reply({ error: 'Supporter or amount changed.' }, 409);
+        (mode !== 'preview' && keptAmount !== kept.amount))) return reply({ error: 'Supporter or amount changed.' }, 409);
     if (duplicate.orderId !== orderId || kept.orderId !== keptOrderId || expectedAmount !== duplicate.amount ||
         !campaign?.goal_deadline || !isDeadlinePassed(campaign.goal_deadline, env) || !(campaign.goal_amount > 0)) {
       return reply({ error: 'Order, amount or campaign deadline changed.' }, 409);
@@ -10224,7 +10297,9 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
     const groups = await readWithdrawalRecords(env, `${SETTLEMENT_GROUP_PREFIX}${campaignSlug}:`);
     const stripe = createPoolStripeClient(env, { intent: 'verify_unpaid_duplicate', campaignSlug });
     if (failedPair && kept.paymentRecovery) {
-      kept.paymentRecovery.sessionId = await env.PLEDGES.get(recoverySessionKey(keptOrderId));
+      const state = mode === 'apply' ? null : await recoveryCoordinator(env, kept, lock)('read');
+      if (state && !state.sessionId) return reply({ error: 'Payment setup needs review.' }, 409);
+      kept.paymentRecovery.sessionId = state?.sessionId || await env.PLEDGES.get(recoverySessionKey(keptOrderId));
     }
     const paymentConflict = await verifyDuplicatePaymentEvidence(stripe, duplicate, kept, groups,
       failedPair ? customer => listCustomerIntents(getStripeKey(env), customer) : null);
@@ -10254,7 +10329,32 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
       if (active.length !== 1 || active[0].orderId !== keptOrderId) return reply({ error: 'Check other active orders.' }, 409);
       Object.assign(result, { orderId, keptOrderId, keptAmount: kept.amount, tierName: kept.tierName, tip: kept.tipAmount });
     }
-    if (mode === 'preview') return reply({ ...result, eligible: true, duplicateStatus: duplicate.pledgeStatus });
+    const canEmail = failedPair && duplicate.pledgeStatus === 'cancelled' && payableRecovery(kept) &&
+      kept.paymentRecovery.duplicateAmount === duplicate.amount && !!kept.paymentRecovery.sessionId &&
+      !emailOrders.includes(orderId) && !campaignOrders.includes(orderId) && resolveCheckoutUiRuntime(env).usingCustomCheckoutUi;
+    if (mode === 'preview') return reply({ ...result, eligible: true, canEmail, duplicateStatus: duplicate.pledgeStatus });
+    if (mode === 'email') {
+      if (!canEmail) return reply({ error: 'Verify the corrected pledge and checkout first.' }, 409);
+      const id = kept.paymentRecovery.sessionId;
+      const session = await stripe.checkout.sessions.retrieve(id);
+      if (!unpaidRecovery(session, kept, id)) return reply({ error: 'Check the current payment status.' }, 409);
+      await recordAdminAuditEvent(env, {
+        action: 'pledge:request-recovery-email', campaignSlug, orderId: keptOrderId,
+        adminEmail: auth.user.email, adminRole: auth.user.role
+      });
+      const queued = await queuePoolEmail(env, 'payment_recovery', {
+        _outboxDedupeKey: `recovery-request:${keptOrderId}:${kept.paymentRecovery.startedAt}`,
+        _outboxExpiresAt: new Date(Date.now() + 24 * 3600000).toISOString(),
+        orderId: keptOrderId, duplicateOrderId: orderId, email: kept.email, campaignSlug,
+        campaignTitle: campaign.title || campaignSlug, preferredLang: kept.preferredLang,
+        subtotal: kept.subtotal, shipping: kept.shipping, tax: kept.tax, taxDetails: getStoredTaxDetails(kept),
+        tipAmount: kept.tipAmount, tipPercent: kept.tipPercent, amount: kept.amount,
+        token: await generateToken(env.MAGIC_LINK_SECRET, { orderId: keptOrderId, email: kept.email, campaignSlug }),
+        pledgeItems: buildPledgeItemsPayload(campaign, kept, kept.bundleAddOns || [])
+      });
+      if (!queued.sent) return reply({ error: 'Check the email delivery record.' }, 409);
+      return reply({ ...result, queued: queued.queued, deduped: queued.deduped });
+    }
     if (failedPair && !kept.paymentRecovery) {
       const { body } = await callSettlementCoordinator(env, campaignSlug, '/hold-pair', {
         owner: lock.owner, orderIds: [keptOrderId, orderId]
@@ -10293,7 +10393,7 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
       const session = await recoveryCheckout(stripe, kept, campaign.title || campaignSlug, successUrl);
       if (!session) return reply({ error: 'Collection paused. Check the existing Stripe session before proceeding.' }, 409);
       if (!kept.paymentRecovery.sessionId) await env.PLEDGES.put(recoverySessionKey(keptOrderId), session.id);
-      Object.assign(result, { paymentUrl: session.url, expiresAt: session.expires_at, held: true });
+      Object.assign(result, { canEmail: resolveCheckoutUiRuntime(env).usingCustomCheckoutUi, paymentUrl: session.url, expiresAt: session.expires_at, held: true });
     }
     return reply({ ...result, duplicateStatus: 'cancelled', auditKey: duplicate.duplicateWithdrawal.auditKey });
   } finally {

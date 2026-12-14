@@ -1114,6 +1114,43 @@ async function selectAdminSection(page: any, name: string) {
 }
 
 test.describe('Admin Dashboard', () => {
+  test('sends only the reviewed corrected payment email and clears stale selections', async ({ page }) => {
+    await signInWithMagicToken(page);
+    const requests: any[] = [];
+    await page.route(WORKER_BASE + '/admin/reconciliation/hand-relations/withdraw-duplicate', async route => {
+      if (route.request().method() === 'OPTIONS') return route.fallback();
+      expect(route.request().headers()['x-pool-admin-csrf']).toBeTruthy();
+      const input = route.request().postDataJSON();
+      requests.push(input);
+      await route.fulfill({ headers: JSON_HEADERS, json: input.mode === 'preview'
+        ? { eligible: true, canEmail: true, duplicateStatus: 'cancelled', tierName: 'Reward', tip: 225,
+          orderId: 'later', keptOrderId: 'original', amount: 8639, keptAmount: 8489 }
+        : { queued: true, keptAmount: 8489 } });
+    });
+    await selectAdminSection(page, 'Reports');
+    await page.locator('#admin-report-campaign').selectOption('hand-relations');
+    await page.locator('#admin-pair summary').click();
+    const email = page.locator('#admin-pair-email');
+    const preview = page.locator('#admin-pair-form button');
+    const send = page.locator('#admin-pair-send');
+    const status = page.locator('#admin-pair-status');
+    await email.fill('first@example.com');
+    await preview.click();
+    await expect(status).toContainText('$84.89');
+    await expect(send).toBeVisible();
+    await expect(page.locator('#admin-pair-apply')).toBeHidden();
+    await email.fill('backer@example.com');
+    await expect(send).toBeHidden();
+    await preview.click();
+    await expect(status).toContainText('$2.25');
+    await send.click();
+    await expect(status).toContainText('queued');
+    await expect(send).toBeHidden();
+    expect(requests.map(x => x.mode)).toEqual(['preview', 'preview', 'email']);
+    expect(requests[2]).toMatchObject({ supporterEmail: 'backer@example.com', keptAmount: 8489,
+      expectedAmount: 8639, keptOrderId: 'original', orderId: 'later', failedPair: true });
+  });
+
   test('keeps dashboard readiness, tab switching, and supporter table rendering within budgets', async ({ page }) => {
     const calls = await routeAdminWorker(page);
     const readyStartedAt = Date.now();

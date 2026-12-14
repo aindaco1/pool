@@ -110,24 +110,77 @@ export function matchesRecoverySession(session, pledge) {
     session.currency === 'usd' && session.amount_total === pledge.amount && session.customer === pledge.stripeCustomerId;
 }
 
+function recoveryParams(pledge, title) {
+  const { orderId, campaignSlug } = pledge;
+  return {
+    mode: 'payment',
+    customer: pledge.stripeCustomerId,
+    payment_method_types: ['card'],
+    metadata: { recovery: 'failed_pair', campaignSlug, orderId },
+    payment_intent_data: { metadata: { campaignSlug, orderIds: orderId, pledgeCount: '1' } },
+    line_items: [{ quantity: 1, price_data: {
+      currency: 'usd', unit_amount: pledge.amount,
+      product_data: { name: `${title} — ${pledge.tierName || pledge.tierId}` }
+    } }]
+  };
+}
+
+export function payableRecovery(pledge) {
+  return !!pledge?.paymentRecovery && pledge.pledgeStatus === 'payment_failed' &&
+    pledge.paymentRecovery.amount === pledge.amount && !!pledge.paymentRecovery.duplicateOrderId && validBalance(pledge);
+}
+
+export function unpaidRecovery(session, pledge, id) {
+  return session?.id === id && matchesRecoverySession(session, pledge) &&
+    session.payment_status === 'unpaid' && ['open', 'expired'].includes(session.status);
+}
+
+// Never return a second payable checkout. Expiration must win any race with
+// the hosted Pay button. An uncertain provider response leaves the hold intact.
+export async function onsiteRecoveryCheckout(stripe, pledge, title, returnUrl, state, coordinate) {
+  const id = pledge.paymentRecovery.sessionId;
+  let session = await stripe.checkout.sessions.retrieve(id);
+  if (!unpaidRecovery(session, pledge, id)) return null;
+  const usable = s => s.ui_mode === 'custom' && s.metadata.channel === 'manage' &&
+    s.status === 'open' && s.expires_at * 1000 > Date.now() && !!s.client_secret;
+  if (session.status === 'open' && state?.sessionId) return usable(session) ? session : null;
+  if (session.status === 'open') {
+    if (state || session.ui_mode !== 'hosted' || session.after_expiration?.recovery?.enabled) return null;
+    session = await stripe.checkout.sessions.expire(id, { idempotencyKey: `pool:expire:${id}` });
+  }
+  if (!unpaidRecovery(session, pledge, id) || session.status !== 'expired' ||
+      session.after_expiration?.recovery?.enabled) return null;
+  if (session.payment_intent) {
+    const pi = await stripe.paymentIntents.retrieve(session.payment_intent);
+    if (pi.id !== session.payment_intent || pi.status !== 'canceled' || pi.amount_received !== 0) return null;
+  }
+  const reservation = await coordinate('reserve', id);
+  if (reservation?.previousId !== id || reservation.sessionId ||
+      !(Date.now() - reservation.startedAt < 23 * 3600000)) return null;
+
+  const params = recoveryParams(pledge, title);
+  params.metadata.channel = 'manage';
+  const created = await stripe.checkout.sessions.create({
+    ...params, ui_mode: 'custom', return_url: returnUrl,
+    // Stripe can offer Link enrollment even with card as the only payment method.
+    wallet_options: { link: { display: 'never' } }
+  }, { idempotencyKey: `pool:manage:${id}` });
+  if (!created?.id) return null;
+  const verified = await stripe.checkout.sessions.retrieve(created.id);
+  if (!unpaidRecovery(verified, pledge, created.id) || !usable(verified)) return null;
+  const bound = await coordinate('bind', id, verified.id);
+  return bound?.sessionId === verified.id ? verified : null;
+}
+
 export async function recoveryCheckout(stripe, pledge, title, successUrl) {
   const hold = pledge.paymentRecovery;
   let id = hold.sessionId;
   if (!id) {
     if (!(Date.now() - hold.startedAt < 23 * 3600000)) return null;
-    const { orderId, campaignSlug } = pledge;
     const session = await stripe.checkout.sessions.create({
-      mode: 'payment',
-      customer: pledge.stripeCustomerId,
-      payment_method_types: ['card'],
-      metadata: { recovery: 'failed_pair', campaignSlug, orderId },
-      payment_intent_data: { metadata: { campaignSlug, orderIds: orderId, pledgeCount: '1' } },
-      line_items: [{ quantity: 1, price_data: {
-        currency: 'usd', unit_amount: pledge.amount,
-        product_data: { name: `${title} — ${pledge.tierName || pledge.tierId}` }
-      } }],
+      ...recoveryParams(pledge, title),
       success_url: successUrl
-    }, { idempotencyKey: `pool:failed-pair:${orderId}:${hold.startedAt}` });
+    }, { idempotencyKey: `pool:failed-pair:${pledge.orderId}:${hold.startedAt}` });
     id = session.id;
   }
   const verified = await stripe.checkout.sessions.retrieve(id);

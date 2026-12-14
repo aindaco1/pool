@@ -486,7 +486,7 @@ Status is read-only and derived from the deadline. Eligibility is role-scoped to
 
 ## Reports
 
-Super admins can select one campaign and open **Resolve two failed pledges** to [review an unpaid duplicate](PAYMENT_PROCESSOR.md#recovering-one-of-two-failed-pledges). Applying a verified correction pauses retries and prepares a private payment link. The operator shares it separately.
+Super admins can select one campaign and open **Resolve two failed pledges** to [review an unpaid duplicate](PAYMENT_PROCESSOR.md#recovering-one-of-two-failed-pledges). Applying a verified correction pauses retries and prepares a private payment link. To request payment through The Pool, choose **Send payment email** after applying or reviewing the corrected pair. Check the retained total, tip and recipient first. This sends one Manage Pledge link through the outbox. Check delivery separately and avoid sharing a second link.
 
 Reports can preview and download standard CSV exports for the campaigns the signed-in admin can access.
 

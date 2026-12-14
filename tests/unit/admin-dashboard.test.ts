@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SettlementCoordinator } from '../../worker/src/settlement-do.js';
+
 const repoRoot = path.resolve(__dirname, '..', '..');
 
 function readRepoFile(...segments: string[]) {
@@ -5253,10 +5255,15 @@ diary:
   });
 
   it('verifies two failed pledges, holds both before withdrawal and resumes a single hosted checkout', async () => {
-    const startedAt = Date.now();
-    const env = { ...createEnv(), STRIPE_SECRET_KEY_TEST: 'sk_test_fixture',
+    const store = new Map<string, unknown>();
+    const storage = {
+      get: (key: string) => store.get(key), put: (key: string, value: unknown) => store.set(key, value),
+      delete: (key: string) => store.delete(key), transaction: (fn: Function) => fn(storage)
+    };
+    const coordinator = new SettlementCoordinator({ storage }, {});
+    const env = { ...createEnv(), STRIPE_SECRET_KEY_TEST: 'sk_test_fixture', STRIPE_PUBLISHABLE_KEY: 'pk_test_fixture',
       SETTLEMENT_COORDINATOR: { idFromName: (slug: string) => slug,
-        get: () => ({ fetch: async () => jsonResponse({ ok: true, owner: 'test-owner', startedAt }) }) } };
+        get: () => ({ fetch: (url: string, init: RequestInit) => coordinator.fetch(new Request(url, init)) }) } };
     const { ctx, cookie, csrfToken } = await signInAdmin(env);
     const slug = 'hand-relations';
     const email = 'backer@example.com';
@@ -5274,12 +5281,17 @@ diary:
     put('campaign-pledges:' + slug, ['later', 'original']);
     put('settlement-group:v1:' + slug + ':group', { orderIds: ['later', 'original'], status: 'processor_failed',
       amount: 17128, paymentIntentId: 'pi_failed' });
-    const session = { id: 'cs_only', url: 'https://checkout.stripe.com/c/pay/cs_only', mode: 'payment',
+    const session = { id: 'cs_only', ui_mode: 'hosted', url: 'https://checkout.stripe.com/c/pay/cs_only', mode: 'payment',
       currency: 'usd', customer: 'cus_one', amount_total: 8489, payment_status: 'unpaid', status: 'open',
       expires_at: Math.floor(Date.now() / 1000) + 86400,
       metadata: { recovery: 'failed_pair', campaignSlug: slug, orderId: 'original' } };
+    const onsite = { ...session, id: 'cs_onsite', ui_mode: 'custom', url: null, client_secret: 'client_fixture',
+      metadata: { ...session.metadata, channel: 'manage' } };
     let ambiguous = true;
     let open = false;
+    let expireRace = true;
+    let available = false;
+    let lostResponse = true;
     let interrupted = true;
     const creations: string[] = [];
     global.fetch = vi.fn(async (input, init) => {
@@ -5288,6 +5300,13 @@ diary:
         { ...campaignFixture, slug, goal_amount: 1, goal_deadline: '2020-02-01', tiers: [] }
       ] });
       if (url.hostname !== 'api.stripe.com') throw Error('Unexpected network request');
+      if (url.pathname.endsWith('/cs_only/expire')) {
+        if (expireRace) return jsonResponse({ ...session, status: 'complete', payment_status: 'paid' });
+        session.status = 'expired';
+        open = false;
+        return jsonResponse(session);
+      }
+      if (url.pathname.endsWith('/cs_onsite')) return jsonResponse(onsite);
       if (init?.method === 'POST') {
         expect(url.pathname).toBe('/v1/checkout/sessions');
         expect((await get('pledge:original')).paymentRecovery.amount).toBe(8489);
@@ -5297,6 +5316,16 @@ diary:
         expect(body.get('line_items[0][price_data][unit_amount]')).toBe('8489');
         expect(body.get('payment_intent_data[metadata][orderIds]')).toBe('original');
         creations.push(new Headers(init.headers).get('Idempotency-Key') || '');
+        if (body.get('ui_mode') === 'custom') {
+          expect(session.status).toBe('expired');
+          expect(body.get('metadata[channel]')).toBe('manage');
+          expect(body.get('wallet_options[link][display]')).toBe('never');
+          expect(body.get('return_url')).toContain('/manage/?t=');
+          expect(body.has('success_url')).toBe(false);
+          available = true;
+          if (lostResponse) throw Error('network failure');
+          return jsonResponse(onsite);
+        }
         open = true;
         return jsonResponse(session);
       }
@@ -5305,7 +5334,7 @@ diary:
       if (url.pathname.includes('/customers/')) return jsonResponse({ email });
       if (url.pathname.endsWith('/payment_intents')) return jsonResponse({ has_more: false, data: ambiguous
         ? [{ status: 'processing', metadata: { orderId: 'original' } }] : [] });
-      if (url.pathname.endsWith('/checkout/sessions')) return jsonResponse({ data: open ? [session] : [] });
+      if (url.pathname.endsWith('/checkout/sessions')) return jsonResponse({ data: available ? [onsite] : open ? [session] : [] });
       if (url.pathname.endsWith('/cs_only')) return jsonResponse(interrupted ? { ...session, amount_total: 9999 } : session);
       throw Error('Unexpected Stripe endpoint');
     });
@@ -5313,13 +5342,14 @@ diary:
       env.RATELIMIT.store.clear();
       return worker.fetch(new Request('https://pledge.pool.test/admin/reconciliation/' + slug + '/withdraw-duplicate', {
         method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json', 'x-pool-admin-csrf': csrfToken },
-        body: JSON.stringify({ failedPair: true, mode, supporterEmail: email, ...(mode === 'apply' ? {
+        body: JSON.stringify({ failedPair: true, mode, supporterEmail: email, ...(mode !== 'preview' ? {
           orderId: 'later', keptOrderId: 'original', expectedAmount: 8639, keptAmount } : {}) })
       }), env, ctx);
     };
     expect((await call('apply')).status).toBe(409);
     ambiguous = false;
     expect((await call('apply', 8500)).status).toBe(409);
+    expect((await call('email')).status).toBe(409);
     put('pledge:later', { ...duplicate, shippingAddress: { postalCode: '99999' } });
     expect((await call('preview')).status).toBe(409);
     put('pledge:later', duplicate);
@@ -5332,7 +5362,46 @@ diary:
     for (let i = 0; i < 2; i++) {
       expect(await (await call('apply')).json()).toMatchObject({ held: true, paymentUrl: session.url, keptAmount: 8489 });
     }
-    expect(creations).toEqual(Array(2).fill('pool:failed-pair:original:' + startedAt));
+    const original = await get('pledge:original');
+    expect(creations).toEqual(Array(2).fill('pool:failed-pair:original:' + original.paymentRecovery.startedAt));
+    expect(await (await call('preview')).json()).toMatchObject({ canEmail: true, duplicateStatus: 'cancelled' });
+    expect((await call('email', 8639)).status).toBe(409);
+    expect(await (await call('email')).json()).toMatchObject({ queued: true, deduped: false });
+    expect(await (await call('email')).json()).toMatchObject({ queued: true, deduped: true });
+    const keys = [...env.PLEDGES.store.keys()].filter(k => k.startsWith('pool:email-outbox:v1:'));
+    expect(keys).toHaveLength(1);
+    const job = await get(keys[0]);
+    expect(job).toMatchObject({ kind: 'payment_recovery', payload: { orderId: 'original', amount: 8489, email } });
+    expect(JSON.stringify(job)).not.toContain(session.url);
+    expect(creations).toHaveLength(2);
+    const token = job.payload.token;
+    const start = (changes = {}) => worker.fetch(new Request('https://pledge.pool.test/pledge/recovery/start', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: env.SITE_BASE },
+      body: JSON.stringify({ token, orderId: 'original', amount: 8489, ...changes })
+    }), env, ctx);
+    const page = await worker.fetch(new Request('https://pledge.pool.test/pledges?token=' + token), env, ctx);
+    expect(await page.json()).toMatchObject([{ orderId: 'original', amount: 8489, canPay: true, canUpdatePaymentMethod: false }]);
+    expect((await start({ token: 'bad' })).status).toBe(401);
+    expect((await start({ orderId: 'later' })).status).toBe(401);
+    expect((await start({ amount: 8639 })).status).toBe(409);
+    expect((await start()).status).toBe(409); // Payment won the simulated race against expiration.
+    expect(creations).toHaveLength(2);
+    expireRace = false;
+    expect((await start()).status).toBe(409); // Ambiguous Checkout creation.
+    lostResponse = false;
+    for (let i = 0; i < 2; i++) {
+      const response = await start();
+      expect(response.headers.get('Cache-Control')).toContain('no-store');
+      expect(await response.json()).toEqual({ orderId: 'original', amount: 8489,
+        clientSecret: 'client_fixture', publishableKey: 'pk_test_fixture' });
+    }
+    expect(creations.slice(2)).toEqual(['pool:manage:cs_only', 'pool:manage:cs_only']);
+    expect(await get('pledge:original')).toEqual(original);
+    onsite.payment_status = 'paid';
+    onsite.status = 'complete';
+    expect((await start()).status).toBe(409);
+    expect((await call('email')).status).toBe(409);
+    expect(creations).toHaveLength(4);
     expect(await get('campaign-pledges:' + slug)).toEqual(['original']);
     expect(await get('stats:' + slug)).toMatchObject({ pledgeCount: 1, pledgedAmount: 7500 });
     expect((await get('pledge:later')).history.map((item: { type: string }) => item.type)).toEqual(['created', 'cancelled']);

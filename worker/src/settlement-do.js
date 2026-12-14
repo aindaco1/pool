@@ -40,6 +40,10 @@ export class SettlementCoordinator {
       return this.holdPair(payload.value, body.orderIds);
     }
 
+    if (url.pathname === '/recovery-session') {
+      return this.recoverySession(payload.value, body);
+    }
+
     if (url.pathname === '/release') {
       return this.handleRelease(payload.value);
     }
@@ -67,6 +71,36 @@ export class SettlementCoordinator {
       const startedAt = Date.now();
       await storage.put('collection-holds', [...holds, { orderIds, startedAt }]);
       return { ok: true, startedAt };
+    });
+    return jsonResponse(result, result.ok ? 200 : 409);
+  }
+
+  // Keep the current on-site checkout strongly consistent across tabs and regions.
+  // The immutable KV binding still identifies the initial hosted session.
+  async recoverySession(payload, { orderId, duplicateOrderId, action, previousId, sessionId }) {
+    const result = await this.ctx.storage.transaction(async storage => {
+      const lock = await storage.get(LOCK_KEY);
+      if (lock?.owner !== payload.owner || lock.campaignSlug !== payload.campaignSlug ||
+          lock.expiresAt <= Date.now()) return { ok: false };
+      const holds = await storage.get('collection-holds') || [];
+      if (!holds.some(pair => pair.orderIds[0] === orderId && pair.orderIds[1] === duplicateOrderId)) {
+        return { ok: false };
+      }
+      const key = `recovery:${orderId}`;
+      let state = await storage.get(key) || null;
+      if (action === 'read') return { ok: true, state };
+      const valid = id => typeof id === 'string' && /^cs_[a-zA-Z0-9_]{1,240}$/.test(id);
+      if (!valid(previousId)) return { ok: false };
+      if (action === 'reserve') {
+        if (state && !state.sessionId) return { ok: state.previousId === previousId, state };
+        if (state && state.sessionId !== previousId) return { ok: false };
+        state = { previousId, startedAt: Date.now(), sessionId: null };
+      } else if (action === 'bind' && valid(sessionId) && sessionId !== previousId &&
+          state?.previousId === previousId && (!state.sessionId || state.sessionId === sessionId)) {
+        state = { ...state, sessionId };
+      } else return { ok: false };
+      await storage.put(key, state);
+      return { ok: true, state };
     });
     return jsonResponse(result, result.ok ? 200 : 409);
   }

@@ -2642,7 +2642,10 @@
     const isPaymentFailed = pledge.pledgeStatus === 'payment_failed';
     const deadlinePassed = pledge.deadlinePassed === true;
     const isLocked = isActive && deadlinePassed;
-    const statusLabel = isLocked
+    const canPay = isPaymentFailed && pledge.canPay === true && pledge.canUpdatePaymentMethod === false &&
+      pledge.orderIds?.length === 1 && pledge.amount === getPledgeSubtotal(pledge) + getPledgeTipAmount(pledge) +
+        getPledgeTaxAmount(pledge) + (pledge.shipping || 0);
+    const statusLabel = canPay ? getRuntimeMessage('manage.recoveryDue', 'Payment due') : isLocked
       ? getRuntimeMessage('manage.statusLocked', 'locked')
       : getRuntimeMessage(
           `manage.status${String(pledge.pledgeStatus || '')
@@ -2968,6 +2971,20 @@
           <p>✓ ${escapeHtml(getRuntimeMessage('manage.chargedSuccess', 'Successfully charged'))}${chargedDate ? ` ${escapeHtml(formatRuntimeMessage('manage.chargedOn', 'on %{date}', { date: chargedDate }))}` : ''}. ${escapeHtml(getRuntimeMessage('manage.chargedThanks', 'Thank you for your support!'))}</p>
         </div>
       `;
+    } else if (canPay) {
+      statusNotice = `
+        <div class="pledge-card__payment-failed">
+          <p>${escapeHtml(getRuntimeMessage('manage.recoveryNotice', 'Automatic retries are paused. You can use a different card.'))}</p>
+          <button type="button" class="btn" data-action="pay">${escapeHtml(formatRuntimeMessage('manage.recoveryPay', 'Pay %{amount}', { amount: formatMoney(pledge.amount) }))}</button>
+          <p data-payment-status role="status" tabindex="-1" hidden></p>
+        </div>
+        <div data-payment-form hidden>
+          <div data-payment-fields></div>
+          <div class="pledge-card__actions">
+            <button type="button" class="btn btn--secondary" data-action="back">${escapeHtml(getRuntimeMessage('manage.cancel', 'Cancel'))}</button>
+            <button type="button" class="btn" data-action="confirm-payment" disabled>${escapeHtml(formatRuntimeMessage('manage.recoveryConfirm', 'Confirm payment of %{amount}', { amount: formatMoney(pledge.amount) }))}</button>
+          </div>
+        </div>`;
     } else if (isPaymentFailed && pledge.canUpdatePaymentMethod === false) {
       statusNotice = `<div class="pledge-card__payment-failed"><p>${escapeHtml(getRuntimeMessage('manage.paymentHeldNotice', 'Automatic retries are paused. Use the private payment link from support.'))}</p></div>`;
     } else if (isPaymentFailed) {
@@ -3052,10 +3069,108 @@
     `;
   }
 
+  function setupRecoveryPayment(card, pledge, pay) {
+    const form = card.querySelector('[data-payment-form]');
+    const fields = form.querySelector('[data-payment-fields]');
+    const confirm = form.querySelector('[data-action="confirm-payment"]');
+    const back = form.querySelector('[data-action="back"]');
+    const status = card.querySelector('[data-payment-status]');
+    const problem = getRuntimeMessage('manage.recoveryError', 'Refresh your pledge or contact support before trying again.');
+    let mount;
+    let opening = false;
+    function message(text) {
+      status.hidden = !text;
+      status.textContent = text;
+    }
+    function close() {
+      mount?.unmount();
+      mount = null;
+      fields.replaceChildren();
+      form.hidden = confirm.disabled = true;
+    }
+    back.addEventListener('click', () => {
+      if (opening || back.disabled) return;
+      close();
+      message('');
+      pay.hidden = pay.disabled = false;
+      pay.focus();
+    });
+    pay.addEventListener('click', async () => {
+      if (opening || mount || pay.disabled) return;
+      opening = pay.disabled = true;
+      message(getRuntimeMessage('manage.recoveryLoading', 'Opening the secure card form…'));
+      try {
+        const sidecar = window.PoolStripeCheckoutSidecar;
+        await sidecar.ensureStripeJs();
+        const response = await fetch(`${WORKER_BASE}/pledge/recovery/start`, {
+          method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: currentToken, orderId: pledge.orderId, amount: pledge.amount })
+        });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (data.orderId !== pledge.orderId || data.amount !== pledge.amount || !data.clientSecret) throw new Error();
+        form.hidden = false;
+        pay.hidden = back.disabled = true;
+        mount = await sidecar.mount({
+          publishableKey: data.publishableKey, clientSecret: data.clientSecret,
+          paymentContainer: fields, collectCardBilling: true,
+          onLoadError: () => message(problem)
+        });
+        message('');
+        back.disabled = confirm.disabled = false;
+        fields.scrollIntoView({ block: 'nearest' });
+      } catch {
+        close();
+        message(problem);
+        status.focus();
+      } finally {
+        opening = false;
+      }
+    });
+    confirm.addEventListener('click', async () => {
+      if (!mount || confirm.disabled) return;
+      confirm.disabled = back.disabled = true;
+      message('');
+      try {
+        const result = await mount.confirm();
+        if (result?.type === 'error' || result?.error) {
+          message(result.error?.message || problem);
+          confirm.disabled = back.disabled = false;
+          return;
+        }
+        if (result?.type !== 'success') throw new Error();
+      } catch {
+        close();
+        message(problem);
+        status.focus();
+        return;
+      }
+      close();
+      message(getRuntimeMessage('manage.recoveryPending', 'Confirming payment. Please don’t pay again.'));
+      status.focus();
+      // Only a verified webhook can mark this pledge paid. Never restart checkout while waiting.
+      for (const delay of [1500, 3000, 5000, 10000, 20000, 30000]) {
+        await new Promise(resolve => setTimeout(resolve, delay));
+        try {
+          const res = await fetch(`${WORKER_BASE}/pledges?token=${encodeURIComponent(currentToken)}`, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const updated = await res.json();
+          if (updated.some(item => item.orderId === pledge.orderId && item.pledgeStatus === 'charged')) {
+            pledges = mergePledgesByCampaign(updated);
+            await renderPledges();
+            return;
+          }
+        } catch { /* The pending message remains until the receipt or a refresh. */ }
+      }
+    });
+  }
+
   function setupPaymentFailedActions(pledge, index) {
     const card = document.querySelector(`[data-pledge-index="${index}"]`);
     if (!card) return;
 
+    const pay = card.querySelector('[data-action="pay"]');
+    if (pay) setupRecoveryPayment(card, pledge, pay);
     card.querySelectorAll('[data-action="payment"]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         try {

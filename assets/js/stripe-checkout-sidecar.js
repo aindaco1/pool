@@ -205,14 +205,16 @@
       layout: {
         type: 'tabs'
       },
-      paymentMethodOrder: ['card', 'link'],
-      fields: {
-        billingDetails: {
-          name: 'never',
-          email: 'never',
-          address: 'never'
+      ...(options?.collectCardBilling === true ? { paymentMethodOrder: ['card'] } : {
+        paymentMethodOrder: ['card', 'link'],
+        fields: {
+          billingDetails: {
+            name: 'never',
+            email: 'never',
+            address: 'never'
+          }
         }
-      }
+      })
     });
     if (typeof paymentElement.on === 'function' && typeof options?.onReady === 'function') paymentElement.on('ready', options.onReady);
     if (typeof paymentElement.on === 'function' && typeof options?.onLoadError === 'function') paymentElement.on('loaderror', options.onLoadError);

@@ -664,6 +664,58 @@ test.describe('Manage Pledge Flows', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('collects one corrected balance only after explicit confirmation and waits for the ledger', async ({ page }) => {
+    const pledge = { ...activePledge, pledgeStatus: 'payment_failed', canModify: false, canCancel: false,
+      canPay: true, canUpdatePaymentMethod: false, deadlinePassed: true, subtotal: 7500, tipAmount: 225,
+      tipPercent: 3, tax: 464, shipping: 300, amount: 8489 };
+    const requests = await routeManageWorker(page, { pledges: [pledge] });
+    const starts: unknown[] = [];
+    await page.route('**/pledge/recovery/start', async route => {
+      starts.push(route.request().postDataJSON());
+      await route.fulfill({ headers: JSON_HEADERS, json: { orderId: pledge.orderId, amount: 8489,
+        publishableKey: 'pk_test_recovery', clientSecret: 'fixture' } });
+    });
+    await page.addInitScript(() => {
+      (window as any).payments = 0;
+      (window as any).Stripe = () => ({
+        initCheckout: async () => ({
+          loadActions: async () => ({ type: 'success', actions: {
+            confirm: async () => {
+              (window as any).payments++;
+              return { type: 'success' };
+            }
+          } }),
+          createPaymentElement: (options: any) => ({
+            mount: (node: HTMLElement) => {
+              if (options.fields || options.paymentMethodOrder.join() !== 'card') throw Error('Expected card billing');
+              node.textContent = 'Test payment element';
+            },
+            unmount: () => {}
+          })
+        })
+      });
+    });
+    await page.goto('/manage/?t=token-123');
+    const pay = page.getByRole('button', { name: 'Pay $84.89', exact: true });
+    await expect(pay).toBeVisible();
+    await expect(page.locator('[data-action="payment"]')).toHaveCount(0);
+    expect(starts).toHaveLength(0);
+    await pay.click();
+    await expect(page.getByText('Test payment element')).toBeVisible();
+    expect(starts).toEqual([{ token: 'token-123', orderId: pledge.orderId, amount: 8489 }]);
+    expect(await page.evaluate(() => (window as any).payments)).toBe(0);
+    await page.getByRole('button', { name: 'Confirm payment of $84.89' }).evaluate((node: HTMLButtonElement) => {
+      node.click();
+      node.click();
+    });
+    await expect(page.locator('[data-payment-status]')).toContainText('confirming your payment');
+    await expect(pay).toBeHidden();
+    expect(await page.evaluate(() => (window as any).payments)).toBe(1);
+    expect(requests.paymentStartBodies).toEqual([]);
+    pledge.pledgeStatus = 'charged';
+    await expect(page.locator('.pledge-card__charged')).toBeVisible({ timeout: 8000 });
+  });
+
   test('starts payment recovery for payment-failed pledges', async ({ page }) => {
     const requests = await routeManageWorker(page, {
       pledges: [
