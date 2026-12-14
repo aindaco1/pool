@@ -5252,6 +5252,92 @@ diary:
     expect(ratelimit.listCalls).toBe(0);
   });
 
+  it('verifies two failed pledges, holds both before withdrawal and resumes a single hosted checkout', async () => {
+    const startedAt = Date.now();
+    const env = { ...createEnv(), STRIPE_SECRET_KEY_TEST: 'sk_test_fixture',
+      SETTLEMENT_COORDINATOR: { idFromName: (slug: string) => slug,
+        get: () => ({ fetch: async () => jsonResponse({ ok: true, owner: 'test-owner', startedAt }) }) } };
+    const { ctx, cookie, csrfToken } = await signInAdmin(env);
+    const slug = 'hand-relations';
+    const email = 'backer@example.com';
+    const common = { campaignSlug: slug, email, currency: 'usd', subtotal: 7500, goalTrackingSubtotal: 7500,
+      shipping: 300, tax: 464, tierId: 'reward', tierQty: 1, tierName: 'Reward', charged: false, pledgeStatus: 'payment_failed' };
+    const kept = { ...common, orderId: 'original', createdAt: '2020-01-01', stripeCustomerId: 'cus_one',
+      amount: 8489, tipAmount: 225, tipPercent: 3, shippingAddress: { name: 'A', postalCode: '12345' } };
+    const duplicate = { ...common, orderId: 'later', createdAt: '2020-01-03', stripeCustomerId: 'cus_two',
+      amount: 8639, tipAmount: 375, tipPercent: 5, shippingAddress: { name: 'A B', postalCode: '12345' } };
+    const put = (key: string, value: unknown) => env.PLEDGES.store.set(key, JSON.stringify(value));
+    const get = (key: string) => env.PLEDGES.get(key, { type: 'json' });
+    put('pledge:original', kept);
+    put('pledge:later', duplicate);
+    put('email:' + email, ['later', 'original']);
+    put('campaign-pledges:' + slug, ['later', 'original']);
+    put('settlement-group:v1:' + slug + ':group', { orderIds: ['later', 'original'], status: 'processor_failed',
+      amount: 17128, paymentIntentId: 'pi_failed' });
+    const session = { id: 'cs_only', url: 'https://checkout.stripe.com/c/pay/cs_only', mode: 'payment',
+      currency: 'usd', customer: 'cus_one', amount_total: 8489, payment_status: 'unpaid', status: 'open',
+      expires_at: Math.floor(Date.now() / 1000) + 86400,
+      metadata: { recovery: 'failed_pair', campaignSlug: slug, orderId: 'original' } };
+    let ambiguous = true;
+    let open = false;
+    let interrupted = true;
+    const creations: string[] = [];
+    global.fetch = vi.fn(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/api/campaigns.json') return jsonResponse({ campaigns: [
+        { ...campaignFixture, slug, goal_amount: 1, goal_deadline: '2020-02-01', tiers: [] }
+      ] });
+      if (url.hostname !== 'api.stripe.com') throw Error('Unexpected network request');
+      if (init?.method === 'POST') {
+        expect(url.pathname).toBe('/v1/checkout/sessions');
+        expect((await get('pledge:original')).paymentRecovery.amount).toBe(8489);
+        expect((await get('pledge:later')).pledgeStatus).toBe('cancelled');
+        const body = new URLSearchParams(String(init.body));
+        expect(body.get('mode')).toBe('payment');
+        expect(body.get('line_items[0][price_data][unit_amount]')).toBe('8489');
+        expect(body.get('payment_intent_data[metadata][orderIds]')).toBe('original');
+        creations.push(new Headers(init.headers).get('Idempotency-Key') || '');
+        open = true;
+        return jsonResponse(session);
+      }
+      if (url.pathname.endsWith('/pi_failed')) return jsonResponse({ status: 'requires_payment_method', amount_received: 0,
+        amount: 17128, currency: 'usd', customer: 'cus_two', metadata: { orderIds: 'original,later', campaignSlug: slug } });
+      if (url.pathname.includes('/customers/')) return jsonResponse({ email });
+      if (url.pathname.endsWith('/payment_intents')) return jsonResponse({ has_more: false, data: ambiguous
+        ? [{ status: 'processing', metadata: { orderId: 'original' } }] : [] });
+      if (url.pathname.endsWith('/checkout/sessions')) return jsonResponse({ data: open ? [session] : [] });
+      if (url.pathname.endsWith('/cs_only')) return jsonResponse(interrupted ? { ...session, amount_total: 9999 } : session);
+      throw Error('Unexpected Stripe endpoint');
+    });
+    const call = (mode: string, keptAmount = 8489) => {
+      env.RATELIMIT.store.clear();
+      return worker.fetch(new Request('https://pledge.pool.test/admin/reconciliation/' + slug + '/withdraw-duplicate', {
+        method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/json', 'x-pool-admin-csrf': csrfToken },
+        body: JSON.stringify({ failedPair: true, mode, supporterEmail: email, ...(mode === 'apply' ? {
+          orderId: 'later', keptOrderId: 'original', expectedAmount: 8639, keptAmount } : {}) })
+      }), env, ctx);
+    };
+    expect((await call('apply')).status).toBe(409);
+    ambiguous = false;
+    expect((await call('apply', 8500)).status).toBe(409);
+    put('pledge:later', { ...duplicate, shippingAddress: { postalCode: '99999' } });
+    expect((await call('preview')).status).toBe(409);
+    put('pledge:later', duplicate);
+    expect(await (await call('preview')).json()).toMatchObject({ eligible: true, amount: 8639, keptAmount: 8489 });
+    expect(await get('pledge:original')).toEqual(kept);
+    expect(creations).toHaveLength(0);
+    expect((await call('apply')).status).toBe(409);
+    expect(await get('pledge:original')).toMatchObject({ ...kept, paymentRecovery: { amount: 8489 } });
+    interrupted = false;
+    for (let i = 0; i < 2; i++) {
+      expect(await (await call('apply')).json()).toMatchObject({ held: true, paymentUrl: session.url, keptAmount: 8489 });
+    }
+    expect(creations).toEqual(Array(2).fill('pool:failed-pair:original:' + startedAt));
+    expect(await get('campaign-pledges:' + slug)).toEqual(['original']);
+    expect(await get('stats:' + slug)).toMatchObject({ pledgeCount: 1, pledgedAmount: 7500 });
+    expect((await get('pledge:later')).history.map((item: { type: string }) => item.type)).toEqual(['created', 'cancelled']);
+  });
+
   it('previews, rejects unsettled money and withdraws only the unpaid duplicate even on a retry', async () => {
     const env = {
       ...createEnv(),

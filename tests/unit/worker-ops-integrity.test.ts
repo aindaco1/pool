@@ -1435,6 +1435,27 @@ describe('worker operational integrity', () => {
     expect(mockStripeClient.paymentMethods.retrieve).not.toHaveBeenCalled();
   });
 
+  it('omits held pledges from direct and batched collection without skipping another supporter', async () => {
+    const env = createEnv();
+    global.fetch = vi.fn(async () => jsonResponse({ campaigns: [{ ...campaignFixture, goal_deadline: '2020-01-01' }] }));
+    const ids = ['held', 'other'];
+    await env.PLEDGES.put('stats:hand-relations', JSON.stringify({ pledgedAmount: 2500000 }));
+    await env.PLEDGES.put('campaign-pledges:hand-relations', JSON.stringify(ids));
+    for (const id of ids) await env.PLEDGES.put('pledge:' + id, JSON.stringify({
+      orderId: id, email: id + '@example.com', campaignSlug: 'hand-relations', stripeCustomerId: 'cus_' + id,
+      stripePaymentMethodId: 'pm_saved', amount: 8489, charged: false, pledgeStatus: 'payment_failed',
+      paymentRecovery: id === 'held' ? { amount: 8489 } : undefined
+    }));
+    for (const path of ['settle-batch', 'settle/hand-relations']) {
+      const response = await worker.fetch(new Request('https://pool.test/admin/' + path, {
+        method: 'POST', headers: { Authorization: 'Bearer admin-secret', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderIds: ids, dryRun: true })
+      }), env, { waitUntil: () => {} });
+      expect(await response.json()).toMatchObject({ supporters: [{ orderIds: ['other'], totalAmount: 8489 }] });
+    }
+    expect(mockStripeClient.paymentIntents.create).not.toHaveBeenCalled();
+  });
+
   it('charges only the unpaid order once when a supporter has a separate paid pledge', async () => {
     const env = createEnv();
     const kv = env.PLEDGES as PaginatedKVNamespace;

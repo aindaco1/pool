@@ -148,6 +148,15 @@ async function renderProviderPayload(env, job) {
   return providerPayload;
 }
 
+async function isStalePaymentNotice(env, job) {
+  if (job.kind !== 'payment_failed') return false;
+  for (const id of job.payload?.orderIds || []) {
+    const pledge = await env.PLEDGES.get(`pledge:${id}`, { type: 'json' });
+    if (pledge?.paymentRecovery || pledge?.charged || pledge?.pledgeStatus === 'cancelled') return true;
+  }
+  return false;
+}
+
 async function isMarketingRecipientSuppressed(env, job) {
   if (!MARKETING_KINDS.has(job.kind)) return false;
   const email = recipientFromPayload(job.payload);
@@ -201,7 +210,7 @@ export async function processEmailOutbox(env, { now: fixedNow, limit = 10 } = {}
         results.failed++;
         continue;
       }
-      if (await isMarketingRecipientSuppressed(env, job)) {
+      if (await isStalePaymentNotice(env, job) || await isMarketingRecipientSuppressed(env, job)) {
         await env.PLEDGES.put(deliveryKey(job.jobId), JSON.stringify({ version: 1, status: 'suppressed', kind: job.kind, firstProviderAttemptAt: priorStart, campaignSlug: job.campaignSlug, updatedAt: now.toISOString() }), { expirationTtl: EMAIL_DELIVERY_TTL_SECONDS });
         await env.PLEDGES.delete(key.name);
         results.suppressed++;

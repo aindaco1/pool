@@ -2968,6 +2968,8 @@
           <p>✓ ${escapeHtml(getRuntimeMessage('manage.chargedSuccess', 'Successfully charged'))}${chargedDate ? ` ${escapeHtml(formatRuntimeMessage('manage.chargedOn', 'on %{date}', { date: chargedDate }))}` : ''}. ${escapeHtml(getRuntimeMessage('manage.chargedThanks', 'Thank you for your support!'))}</p>
         </div>
       `;
+    } else if (isPaymentFailed && pledge.canUpdatePaymentMethod === false) {
+      statusNotice = `<div class="pledge-card__payment-failed"><p>${escapeHtml(getRuntimeMessage('manage.paymentHeldNotice', 'Automatic retries are paused. Use the private payment link from support.'))}</p></div>`;
     } else if (isPaymentFailed) {
       statusNotice = `
         <div class="pledge-card__payment-failed">

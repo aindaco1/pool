@@ -106,6 +106,20 @@
               <button id="admin-report-download" class="btn btn--secondary" type="button">{% include t.html key="admin.download_csv" lang=current_lang %}</button>
             </div>
           </form>
+          <details id="admin-pair" hidden>
+            <summary>{% include t.html key="admin.pair_title" lang=current_lang %}</summary>
+            <form id="admin-pair-form" class="admin-reports__form">
+              <div class="admin-reports__field">
+                <label for="admin-pair-email">{% include t.html key="admin.pair_email" lang=current_lang %}</label>
+                <input type="email" id="admin-pair-email" class="admin-settings__input" autocomplete="off" required>
+              </div>
+              <button class="btn btn--secondary" type="submit">{% include t.html key="admin.pair_preview" lang=current_lang %}</button>
+            </form>
+            <p id="admin-pair-status" role="status"></p>
+            <button id="admin-pair-apply" class="btn btn--secondary" type="button" hidden>{% include t.html key="admin.pair_apply" lang=current_lang %}</button>
+            <button id="admin-pair-download" class="btn btn--secondary" type="button" hidden>{% include t.html key="admin.pair_download" lang=current_lang %}</button>
+            <a id="admin-pair-open" target="_blank" rel="noopener noreferrer" hidden>{% include t.html key="admin.pair_open" lang=current_lang %}</a>
+          </details>
           <div id="admin-report-row-control"></div>
           <div id="admin-report-status" class="admin-dashboard__status" role="status" aria-live="polite"></div>
           <div id="admin-report-preview" class="admin-reports__preview"></div>

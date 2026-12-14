@@ -3387,6 +3387,38 @@ describe('Worker business logic hardening', () => {
   });
 
 
+  it('blocks old card links and only books a verified hosted payment once with one durable receipt', async () => {
+    const env = createEnv({ EMAIL_OUTBOX_ENABLED: 'true' });
+    const pledge = { orderId: 'held', campaignSlug: 'hand-relations', email: 'a@example.com',
+      charged: false, pledgeStatus: 'payment_failed', amount: 8489, subtotal: 7500, tipAmount: 225, tipPercent: 3,
+      tax: 464, shipping: 300, stripeCustomerId: 'cus_a', paymentRecovery: { amount: 8489 } };
+    await env.PLEDGES.put('pledge:held', JSON.stringify(pledge));
+    await env.PLEDGES.put('recovery-session:v1:held', 'cs_a');
+    const metadata = { orderId: 'held', campaignSlug: 'hand-relations' };
+    const post = (path: string, body: unknown) => worker.fetch(new Request('https://pool.test' + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 'sig_test' }, body: JSON.stringify(body)
+    }), env, { waitUntil: () => {} });
+    mockVerifyToken.mockResolvedValueOnce({ ...metadata, email: pledge.email } as never);
+    expect((await post('/pledge/payment-method/start', { token: 'old' })).status).toBe(409);
+    const callback = (id: string, object: unknown) => post('/webhooks/stripe',
+      { id, type: 'checkout.session.completed', livemode: false, data: { object } });
+    expect((await callback('evt_old', { mode: 'setup', metadata: { ...metadata, isPaymentUpdate: 'true' } })).status).toBe(200);
+    const session = { id: 'cs_a', mode: 'payment', customer: 'cus_a', amount_total: 8489, currency: 'usd',
+      status: 'complete', payment_status: 'paid', payment_intent: 'pi_a', metadata: { ...metadata, recovery: 'failed_pair' } };
+    expect((await callback('evt_wrong', { ...session, id: 'cs_wrong' })).status).toBe(409);
+    expect(await env.PLEDGES.get('pledge:held', { type: 'json' })).toEqual(pledge);
+    mockStripeClient.paymentIntents.retrieve.mockResolvedValueOnce({ id: 'pi_a', status: 'succeeded', customer: 'cus_a',
+      amount: 8489, amount_received: 8489, currency: 'usd', latest_charge: { id: 'ch_a', paid: true, amount_refunded: 0 },
+      metadata: { orderIds: 'held', campaignSlug: 'hand-relations' } });
+    for (const id of ['evt_ok', 'evt_ok', 'evt_again']) expect((await callback(id, session)).status).toBe(200);
+    expect(await env.PLEDGES.get('pledge:held', { type: 'json' })).toMatchObject({
+      charged: true, pledgeStatus: 'charged', stripePaymentIntentId: 'pi_a', history: [{ type: 'settled', amount: 8489 }]
+    });
+    expect((await env.PLEDGES.list({ prefix: 'pool:email-outbox:v1:' })).keys).toHaveLength(1);
+    expect(mockStripeClient.paymentIntents.create).not.toHaveBeenCalled();
+    expect(mockStripeClient.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
   it.each(['payment_intent.payment_failed', 'checkout.session.completed'])(
     'acknowledges a stale %s callback for a withdrawn pledge without sending mail or charging', async type => {
       const env = createEnv();

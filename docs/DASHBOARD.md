@@ -486,6 +486,8 @@ Status is read-only and derived from the deadline. Eligibility is role-scoped to
 
 ## Reports
 
+Super admins can select one campaign and open **Resolve two failed pledges** to [review an unpaid duplicate](PAYMENT_PROCESSOR.md#recovering-one-of-two-failed-pledges). Applying a verified correction pauses retries and prepares a private payment link. The operator shares it separately.
+
 Reports can preview and download standard CSV exports for the campaigns the signed-in admin can access.
 
 Supported report types:
