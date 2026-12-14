@@ -20,3 +20,17 @@ export function createStripeClient(secretKey, clientOptions = {}) {
     userAgent: clientOptions.userAgent || WORKER_USER_AGENT
   });
 }
+
+// The shared client does not yet expose paymentIntents.list. A settlement
+// group retains only its latest attempt, so also check older provider records.
+export async function listCustomerIntents(secret, customer) {
+  const query = new URLSearchParams({ customer, limit: '100' });
+  const response = await fetch(`https://api.stripe.com/v1/payment_intents?${query}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${secret}`, 'Stripe-Version': DEFAULT_STRIPE_API_VERSION }
+  });
+  if (!response.ok) throw new Error('Stripe payment history is unavailable.');
+  const page = await response.json();
+  if (page.has_more !== false || !Array.isArray(page.data)) throw new Error('Incomplete Stripe payment history.');
+  return page.data;
+}

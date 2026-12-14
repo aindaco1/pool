@@ -247,6 +247,19 @@ describe('durable Resend email outbox', () => {
     expect(job.contentHash).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('suppresses a combined payment reminder when an order is held', async () => {
+    const kv = new MemoryKV();
+    const env = baseEnv(kv);
+    await kv.put('pledge:original', JSON.stringify({ paymentRecovery: { amount: 8489 } }));
+    await enqueueEmailOutbox(env, { kind: 'payment_failed', dedupeKey: 'failed', campaignSlug: 'hand-relations',
+      payload: { email: 'backer@example.com', orderIds: ['other', 'original'] } });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await processEmailOutbox(env, { now: new Date('2027-07-12T12:00:00Z') });
+    expect(result.suppressed).toBe(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('suppresses campaign marketing immediately before delivery', async () => {
     const kv = new MemoryKV();
     const env = baseEnv(kv);

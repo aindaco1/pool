@@ -21,10 +21,10 @@ function configureTokenLogging(env) {
  * @param {number} expiryDays - Token validity in days (default: 90)
  * @returns {string} Base64url encoded token
  */
-export async function generateToken(secret, payload, expiryDays = 90) {
+export async function generateToken(secret, payload, expiryDays = 90, issuedAt = Date.now()) {
   const data = {
     ...payload,
-    exp: Math.floor(Date.now() / 1000) + (expiryDays * 24 * 60 * 60)
+    exp: Math.floor(issuedAt / 1000) + (expiryDays * 24 * 60 * 60)
   };
   
   const payloadStr = JSON.stringify(data);

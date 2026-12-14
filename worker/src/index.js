@@ -104,8 +104,8 @@ import {
   CAMPAIGN_EMAIL_SUPPRESSION_PREFIX
 } from './email-outbox.js';
 import { handleGetVotes, handlePostVote } from './routes/votes.js';
-import { verifyDuplicatePaymentEvidence, duplicateWithdrawalConflict } from './duplicate-withdrawal.js';
-import { verifyStripeSignature, createStripeClient } from './stripe.js';
+import { verifyDuplicatePaymentEvidence, duplicateWithdrawalConflict, matchesRecoverySession, recoveryCheckout } from './duplicate-withdrawal.js';
+import { verifyStripeSignature, createStripeClient, listCustomerIntents } from './stripe.js';
 import { resolvePaymentCustomer } from './payment-customer.js';
 import {
   MEDIA_MANIFEST_PATH,
@@ -3539,6 +3539,7 @@ async function acquireSettlementLock(env, campaignSlug, { owner = '', reason = '
   return {
     ok: true,
     owner: body.owner || lockOwner,
+    heldOrderIds: body.heldOrderIds || [],
     expiresAt: body.expiresAt || null,
     unguarded: false
   };
@@ -6397,7 +6398,7 @@ export default {
             continue;
           }
 
-          const settleResult = await settleCampaign(campaign.slug, env);
+          const settleResult = await settleCampaign(campaign.slug, env, settlementLock);
           console.log(`✅ Settlement complete for ${campaign.slug}:`, JSON.stringify({
             supportersCharged: settleResult.supportersCharged,
             supportersFailed: settleResult.supportersFailed,
@@ -8171,7 +8172,8 @@ async function handleStripeWebhook(request, env, ctx) {
   }
 
   const metadata = event.data?.object?.metadata || {};
-  const updatesOrder = metadata.orderId && (
+  const recovery = event.type === 'checkout.session.completed' && metadata.recovery === 'failed_pair';
+  const updatesOrder = metadata.orderId && (recovery ||
     event.type === 'payment_intent.payment_failed' ||
     (event.type === 'checkout.session.completed' && metadata.isPaymentUpdate === 'true')
   );
@@ -8184,7 +8186,15 @@ async function handleStripeWebhook(request, env, ctx) {
   if (!lock.ok) return finishWebhook(jsonResponse({ error: 'Settlement busy' }, 503), 'settlement_busy');
   try {
     const pledge = await env.PLEDGES?.get(`pledge:${metadata.orderId}`, { type: 'json' });
-    if (pledge?.charged || ['cancelled', 'charged'].includes(pledge?.pledgeStatus)) {
+    if (recovery) {
+      if (!await completeRecoveryPayment(env, pledge, event.data.object)) {
+        return finishWebhook(jsonResponse({ error: 'Recovery payment requires reconciliation' }, 409), 'recovery_mismatch');
+      }
+      await markStripeEventProcessed();
+      return finishWebhook(jsonResponse({ received: true }), 'recovery_paid');
+    }
+    if (pledge?.paymentRecovery || lock.heldOrderIds?.includes(metadata.orderId) ||
+        pledge?.charged || ['cancelled', 'charged'].includes(pledge?.pledgeStatus)) {
       await markStripeEventProcessed();
       return finishWebhook(jsonResponse({ received: true }), 'terminal_pledge');
     }
@@ -8193,6 +8203,72 @@ async function handleStripeWebhook(request, env, ctx) {
     await releaseSettlementLockQuietly(env, campaignSlug, lock, 'payment callback');
   }
 
+}
+
+function recordSettledPayment(pledge, paymentIntent, chargedAt, valueTime) {
+  pledge.charged = true;
+  pledge.pledgeStatus = 'charged';
+  pledge.chargedAt = chargedAt;
+  pledge.stripePaymentIntentId = paymentIntent.id;
+  pledge.currency = normalizePaymentCurrency(paymentIntent.currency || pledge.currency);
+  pledge.valueTime = valueTime;
+  pledge.bookedAt = chargedAt;
+  pledge.processorAvailableAt = pledge.stripeFinancials?.availableOn
+    ? new Date(Number(pledge.stripeFinancials.availableOn) * 1000).toISOString()
+    : null;
+  pledge.lastPaymentError = null;
+  pledge.updatedAt = chargedAt;
+  pledge.history = Array.isArray(pledge.history) ? pledge.history : [];
+  pledge.history.push({
+    type: 'settled',
+    currency: pledge.currency,
+    amount: pledge.amount,
+    paymentIntentId: paymentIntent.id,
+    valueTime,
+    bookedAt: chargedAt,
+    processorAvailableAt: pledge.processorAvailableAt
+  });
+}
+
+function recoverySessionKey(orderId) {
+  return `recovery-session:v1:${orderId}`;
+}
+
+async function completeRecoveryPayment(env, pledge, session) {
+  if (!pledge?.paymentRecovery || !matchesRecoverySession(session, pledge) ||
+      session.status !== 'complete' || session.payment_status !== 'paid' ||
+      pledge.paymentRecovery.amount !== pledge.amount || !session.payment_intent ||
+      await env.PLEDGES.get(recoverySessionKey(pledge.orderId)) !== session.id) return false;
+  const { campaignSlug, orderId, email } = pledge;
+  const paymentId = stripeObjectId(session.payment_intent);
+  if (pledge.charged) {
+    if (pledge.pledgeStatus !== 'charged' || pledge.stripePaymentIntentId !== paymentId) return false;
+  } else {
+    if (pledge.pledgeStatus !== 'payment_failed' || pledge.stripePaymentIntentId || pledge.stripeChargeId) return false;
+    const stripe = createPoolStripeClient(env, { intent: 'confirm_recovery', campaignSlug, orderId });
+    const pi = await stripe.paymentIntents.retrieve(paymentId, { expand: STRIPE_FINANCIAL_EXPAND });
+    if (pi.id !== paymentId || pi.status !== 'succeeded' || pi.amount_received !== pledge.amount ||
+        pi.amount !== pledge.amount || pi.currency !== 'usd' || pi.customer !== pledge.stripeCustomerId ||
+        pi.metadata?.orderIds !== orderId || pi.metadata?.campaignSlug !== campaignSlug ||
+        !pi.latest_charge?.paid || pi.latest_charge.amount_refunded !== 0 || pi.latest_charge.disputed) return false;
+    const chargedAt = new Date().toISOString();
+    applyStripeFinancialsToPledges([pledge], pi, null, chargedAt);
+    recordSettledPayment(pledge, pi, chargedAt, pi.created ? new Date(pi.created * 1000).toISOString() : chargedAt);
+    await env.PLEDGES.put(`pledge:${orderId}`, JSON.stringify(pledge));
+  }
+
+  // Retrying the receipt must never roll back payment or append another settlement.
+  const campaign = await getCampaign(env, campaignSlug);
+  await sendChargeSuccessEmail(env, {
+    _outboxDedupeKey: `recovery-receipt:${paymentId}`,
+    email, campaignSlug, campaignTitle: campaign?.title || campaignSlug, preferredLang: pledge.preferredLang,
+    subtotal: pledge.subtotal, tax: pledge.tax, taxDetails: getStoredTaxDetails(pledge),
+    shipping: pledge.shipping, tipAmount: pledge.tipAmount, tipPercent: pledge.tipPercent, amount: pledge.amount,
+    token: await generateToken(env.MAGIC_LINK_SECRET, { orderId, email, campaignSlug }),
+    hasDecisions: campaign?.has_decisions === true,
+    pledgeItems: buildPledgeItemsPayload(campaign, pledge, pledge.bundleAddOns || [])
+  });
+  return true;
 }
 
 async function processVerifiedStripeEvent(event, env, ctx, markStripeEventProcessed, finishWebhook) {
@@ -8699,6 +8775,7 @@ async function processVerifiedStripeEvent(event, env, ctx, markStripeEventProces
       }
 
       await sendPaymentFailedEmail(env, {
+        orderIds: [orderId],
         email,
         campaignSlug,
         campaignTitle,
@@ -8777,7 +8854,7 @@ async function handleGetPledge(request, env) {
         billingAddress: pledgeData.billingAddress || null,
         canModify: canChange,
         canCancel: canChange,
-        canUpdatePaymentMethod: !pledgeData.charged,
+        canUpdatePaymentMethod: !pledgeData.charged && !pledgeData.paymentRecovery && pledgeData.pledgeStatus !== 'cancelled',
         deadlinePassed
       });
     }
@@ -8838,7 +8915,7 @@ async function handleGetPledges(request, env) {
         shippingAddress: pledgeData.shippingAddress || null,
         canModify: canChange,
         canCancel: canChange,
-        canUpdatePaymentMethod: !pledgeData.charged,
+        canUpdatePaymentMethod: !pledgeData.charged && !pledgeData.paymentRecovery && pledgeData.pledgeStatus !== 'cancelled',
         deadlinePassed
       });
     }
@@ -9442,7 +9519,7 @@ async function handleUpdatePaymentMethod(request, env) {
 
   if (env.PLEDGES) {
     const pledgeData = await env.PLEDGES.get(`pledge:${payload.orderId}`, { type: 'json' });
-    if (pledgeData?.pledgeStatus === 'cancelled' || pledgeData?.charged) {
+    if (pledgeData?.paymentRecovery || pledgeData?.pledgeStatus === 'cancelled' || pledgeData?.charged) {
       return privateJsonResponse({ error: 'This pledge is already closed.' }, 409, env);
     }
     if (pledgeData?.stripeCustomerId) {
@@ -9551,6 +9628,7 @@ async function settleCampaign(campaignSlug, env, options = {}) {
   // Aggregate pledges by email - one charge per supporter
   const pledgesByEmail = {};
   let skippedNoCustomer = 0;
+  let held = 0;
 
   const { pledges: campaignPledges } = await readPoolPledgesByOrderIds(env, orderIds);
   for (const pledge of campaignPledges) {
@@ -9560,6 +9638,10 @@ async function settleCampaign(campaignSlug, env, options = {}) {
         !pledge.charged &&
         pledge.stripePaymentMethodId) {
       
+      if (pledge.paymentRecovery || options.heldOrderIds?.includes(pledge.orderId)) {
+        held++;
+        continue;
+      }
       if (!pledge.stripeCustomerId) {
         console.error(`❌ Skipping pledge ${pledge.orderId}: missing stripeCustomerId (run /admin/backfill-customers/${campaignSlug} first)`);
         skippedNoCustomer++;
@@ -9622,7 +9704,7 @@ async function settleCampaign(campaignSlug, env, options = {}) {
     supportersCharged: 0,
     supportersFailed: 0,
     skippedNoCustomer,
-    needsAttention: 0,
+    needsAttention: held,
     pledgesCharged: 0, 
     errors: [],
     totalCharged: 0
@@ -9656,28 +9738,7 @@ async function settleCampaign(campaignSlug, env, options = {}) {
         
         // Update ALL pledges for this supporter as charged
         for (const pledge of supporter.pledges) {
-          pledge.charged = true;
-          pledge.pledgeStatus = 'charged';
-          pledge.chargedAt = chargedAt;
-          pledge.stripePaymentIntentId = paymentIntent.id;
-          pledge.currency = normalizePaymentCurrency(paymentIntent.currency || pledge.currency);
-          pledge.valueTime = valueTime;
-          pledge.bookedAt = chargedAt;
-          pledge.processorAvailableAt = pledge.stripeFinancials?.availableOn
-            ? new Date(Number(pledge.stripeFinancials.availableOn) * 1000).toISOString()
-            : null;
-          pledge.lastPaymentError = null;
-          pledge.updatedAt = chargedAt;
-          pledge.history = Array.isArray(pledge.history) ? pledge.history : [];
-          pledge.history.push({
-            type: 'settled',
-            currency: pledge.currency,
-            amount: pledge.amount,
-            paymentIntentId: paymentIntent.id,
-            valueTime,
-            bookedAt: chargedAt,
-            processorAvailableAt: pledge.processorAvailableAt
-          });
+          recordSettledPayment(pledge, paymentIntent, chargedAt, valueTime);
           await env.PLEDGES.put(`pledge:${pledge.orderId}`, JSON.stringify(pledge));
         }
 
@@ -9867,7 +9928,7 @@ async function handleSettleCampaign(request, campaignSlug, env) {
       }
     }
 
-    const results = await settleCampaign(campaignSlug, env, { dryRun });
+    const results = await settleCampaign(campaignSlug, env, { dryRun, heldOrderIds: settlementLock?.heldOrderIds });
     
     if (dryRun) {
       return jsonResponse(results);
@@ -10113,7 +10174,28 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
   if (!limit.allowed) return limit.response;
   const parsed = await parseJsonRequestBody(request, env, { maxBytes: 2048, privateResponse: true });
   if (!parsed.ok) return parsed.response;
-  const { orderId, keptOrderId, expectedAmount, mode } = parsed.body || {};
+  const { mode, supporterEmail, keptAmount } = parsed.body || {};
+  const failedPair = parsed.body?.failedPair === true;
+  let { orderId, keptOrderId, expectedAmount } = parsed.body || {};
+  if (failedPair) {
+    if (typeof supporterEmail !== 'string' || !supporterEmail.includes('@')) return reply({ error: 'Supporter email required.' }, 400);
+    const ids = await env.PLEDGES.get(`email:${supporterEmail.trim().toLowerCase()}`, { type: 'json' });
+    if (!Array.isArray(ids)) return reply({ error: 'No matching orders.' }, 409);
+    const { pledges } = await readPoolPledgesByOrderIds(env, ids);
+    const pair = pledges.filter(p => p.campaignSlug === campaignSlug && p.pledgeStatus !== 'cancelled')
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+    const original = pair[0];
+    const laterId = pair[1]?.orderId || original?.paymentRecovery?.duplicateOrderId;
+    if (pledges.length !== ids.length || !laterId || pair.length > 2 ||
+        (mode === 'apply' && (orderId !== laterId || keptOrderId !== original.orderId || keptAmount !== original.amount))) {
+      return reply({ error: 'Review the two matching orders again.' }, 409);
+    }
+    if (mode === 'preview') {
+      keptOrderId = original.orderId;
+      orderId = laterId;
+      expectedAmount = pair[1]?.amount ?? original.paymentRecovery?.duplicateAmount;
+    }
+  }
   if (![orderId, keptOrderId].every(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)) ||
       orderId === keptOrderId || !['preview', 'apply'].includes(mode) || !Number.isSafeInteger(expectedAmount)) {
     return reply({ error: 'Two order IDs, expected amount in cents and an explicit mode are required.' }, 400);
@@ -10127,8 +10209,10 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
       env.PLEDGES.get(`pledge:${keptOrderId}`, { type: 'json' }),
       getCampaign(env, campaignSlug)
     ]);
-    const conflict = duplicateWithdrawalConflict(duplicate, kept, campaignSlug);
+    const conflict = duplicateWithdrawalConflict(duplicate, kept, campaignSlug, failedPair);
     if (conflict) return reply({ error: conflict }, 409);
+    if (failedPair && (kept.email.toLowerCase() !== supporterEmail.trim().toLowerCase() ||
+        (mode === 'apply' && keptAmount !== kept.amount))) return reply({ error: 'Supporter or amount changed.' }, 409);
     if (duplicate.orderId !== orderId || kept.orderId !== keptOrderId || expectedAmount !== duplicate.amount ||
         !campaign?.goal_deadline || !isDeadlinePassed(campaign.goal_deadline, env) || !(campaign.goal_amount > 0)) {
       return reply({ error: 'Order, amount or campaign deadline changed.' }, 409);
@@ -10139,7 +10223,11 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
     }
     const groups = await readWithdrawalRecords(env, `${SETTLEMENT_GROUP_PREFIX}${campaignSlug}:`);
     const stripe = createPoolStripeClient(env, { intent: 'verify_unpaid_duplicate', campaignSlug });
-    const paymentConflict = await verifyDuplicatePaymentEvidence(stripe, duplicate, kept, groups);
+    if (failedPair && kept.paymentRecovery) {
+      kept.paymentRecovery.sessionId = await env.PLEDGES.get(recoverySessionKey(keptOrderId));
+    }
+    const paymentConflict = await verifyDuplicatePaymentEvidence(stripe, duplicate, kept, groups,
+      failedPair ? customer => listCustomerIntents(getStripeKey(env), customer) : null);
     if (paymentConflict) return reply({ error: paymentConflict }, 409);
     const jobs = await readWithdrawalRecords(env, EMAIL_OUTBOX_PREFIX);
     if (jobs.some(j => j.kind === 'payment_failed' && j.campaignSlug === campaignSlug &&
@@ -10161,7 +10249,25 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
       return reply({ error: 'The retained order is missing from an index.' }, 409);
     }
     const result = { mode, amount: duplicate.amount, campaignPledgedAfter: stats.pledgedAmount, retainedStatus: kept.pledgeStatus };
+    if (failedPair) {
+      const active = remaining.filter(p => p.campaignSlug === campaignSlug && p.email?.toLowerCase() === kept.email.toLowerCase());
+      if (active.length !== 1 || active[0].orderId !== keptOrderId) return reply({ error: 'Check other active orders.' }, 409);
+      Object.assign(result, { orderId, keptOrderId, keptAmount: kept.amount, tierName: kept.tierName, tip: kept.tipAmount });
+    }
     if (mode === 'preview') return reply({ ...result, eligible: true, duplicateStatus: duplicate.pledgeStatus });
+    if (failedPair && !kept.paymentRecovery) {
+      const { body } = await callSettlementCoordinator(env, campaignSlug, '/hold-pair', {
+        owner: lock.owner, orderIds: [keptOrderId, orderId]
+      });
+      if (!body.ok || !Number.isFinite(body.startedAt)) return reply({ error: 'Unable to confirm collection hold.' }, 409);
+      const auditKey = await recordAdminAuditEvent(env, {
+        action: 'pledge:hold-failed-pair', campaignSlug, orderId, keptOrderId,
+        adminEmail: auth.user.email, adminRole: auth.user.role
+      });
+      kept.paymentRecovery = { duplicateOrderId: orderId, duplicateAmount: duplicate.amount, amount: kept.amount,
+        startedAt: body.startedAt, auditKey };
+      await env.PLEDGES.put(`pledge:${keptOrderId}`, JSON.stringify(kept));
+    }
     const now = new Date().toISOString();
     if (duplicate.pledgeStatus !== 'cancelled') {
       const auditKey = await recordAdminAuditEvent(env, {
@@ -10179,6 +10285,16 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
     if (emailOrders.includes(orderId)) await env.PLEDGES.put(emailKey, JSON.stringify(emailOrders.filter(id => id !== orderId)));
     await env.PLEDGES.put(`stats:${campaignSlug}`, JSON.stringify({ ...stats, updatedAt: now }));
     if (duplicate.bundleAddOns?.length) await repairAddOnSoldProjectionFromPledges(env, remaining, duplicate.bundleAddOns);
+    if (failedPair) {
+      const token = await generateToken(env.MAGIC_LINK_SECRET, {
+        orderId: keptOrderId, email: kept.email, campaignSlug
+      }, 90, kept.paymentRecovery.startedAt);
+      const successUrl = getLocalizedSiteUrl(env, `/manage/?t=${token}`, kept.preferredLang);
+      const session = await recoveryCheckout(stripe, kept, campaign.title || campaignSlug, successUrl);
+      if (!session) return reply({ error: 'Collection paused. Check the existing Stripe session before proceeding.' }, 409);
+      if (!kept.paymentRecovery.sessionId) await env.PLEDGES.put(recoverySessionKey(keptOrderId), session.id);
+      Object.assign(result, { paymentUrl: session.url, expiresAt: session.expires_at, held: true });
+    }
     return reply({ ...result, duplicateStatus: 'cancelled', auditKey: duplicate.duplicateWithdrawal.auditKey });
   } finally {
     await releaseSettlementLockQuietly(env, campaignSlug, lock, 'withdraw unpaid duplicate');
@@ -10336,6 +10452,7 @@ async function notifySettlementPaymentFailure(env, campaignSlug, campaign, suppo
     }
 
     await sendPaymentFailedEmail(env, {
+      orderIds: supporter.pledges.map(p => p.orderId),
       email: supporter.email,
       campaignSlug,
       campaignTitle,
@@ -10420,6 +10537,12 @@ async function handleSettleBatch(request, env) {
       }
       if (pledge.campaignSlug !== campaignSlug || !['active', 'payment_failed'].includes(pledge.pledgeStatus)) {
         results.details.push({ orderId, status: 'not_chargeable' });
+        results.skipped++;
+        continue;
+      }
+      if (pledge.paymentRecovery || settlementLock.heldOrderIds?.includes(orderId)) {
+        results.details.push({ orderId, status: 'collection_held' });
+        results.needsAttention++;
         results.skipped++;
         continue;
       }

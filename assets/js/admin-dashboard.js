@@ -47,6 +47,14 @@
   var addOnsRoot = document.getElementById('admin-addons-results');
   var reportPreviewForm = document.getElementById('admin-report-preview-form');
   var reportCampaign = document.getElementById('admin-report-campaign');
+  var pairPanel = document.getElementById('admin-pair');
+  var pairEmail = document.getElementById('admin-pair-email');
+  var pairApply = document.getElementById('admin-pair-apply');
+  var pairDownload = document.getElementById('admin-pair-download');
+  var pairOpen = document.getElementById('admin-pair-open');
+  var pairStatus = document.getElementById('admin-pair-status');
+  var pairReview = null;
+  var pairUrl = '';
   var reportType = document.getElementById('admin-report-type');
   var reportDownload = document.getElementById('admin-report-download');
   var reportStatus = document.getElementById('admin-report-status');
@@ -1019,7 +1027,17 @@
     return tools.triggerBlobDownload(result, fallbackFilename);
   }
 
+  function resetPairReview() {
+    if (!pairPanel) return;
+    pairReview = null;
+    pairUrl = '';
+    pairApply.hidden = pairDownload.hidden = pairOpen.hidden = true;
+    pairOpen.removeAttribute('href');
+    setText(pairStatus, '');
+  }
+
   function showAuth(message) {
+    resetPairReview();
     if (authPanel) authPanel.hidden = false;
     if (app) app.hidden = true;
     if (logoutButton) logoutButton.hidden = true;
@@ -1034,6 +1052,7 @@
 
   function showApp(user) {
     currentUser = user;
+    if (pairPanel) pairPanel.hidden = user?.role !== 'super_admin';
     if (authPanel) authPanel.hidden = true;
     if (app) app.hidden = false;
     if (logoutButton) logoutButton.hidden = false;
@@ -10282,6 +10301,50 @@
     }
   }
 
+  async function resolveFailedPair(apply) {
+    var slug = reportCampaign.value;
+    var email = pairEmail.value.trim();
+    var review = pairReview;
+    resetPairReview();
+    if (!slug || slug === 'all' || (apply && (review?.slug !== slug || review?.email !== email))) {
+      setText(pairStatus, t('pair_choose', 'Select one campaign above.'));
+      return;
+    }
+    var preview = pairPanel.querySelector('[type="submit"]');
+    preview.disabled = pairEmail.disabled = reportCampaign.disabled = true;
+    setText(pairStatus, t('pair_checking', 'Checking both pledges with Stripe…'));
+    try {
+      var body = { failedPair: true, supporterEmail: email, mode: apply ? 'apply' : 'preview' };
+      if (apply) Object.assign(body, { orderId: review.orderId, keptOrderId: review.keptOrderId,
+        expectedAmount: review.amount, keptAmount: review.keptAmount });
+      var data = await requestJson('/admin/reconciliation/' + encodeURIComponent(slug) + '/withdraw-duplicate',
+        { method: 'POST', body: JSON.stringify(body) });
+      if (currentUser?.role !== 'super_admin' || reportCampaign.value !== slug) return;
+      if (!apply && data.eligible) {
+        pairReview = Object.assign({}, data, { slug: slug, email: email });
+        setText(pairStatus, t('pair_review', 'Keep %{tier} for %{kept}. Withdraw %{amount}.', {
+          tier: data.tierName, kept: formatMoneyExact(data.keptAmount), tip: formatMoneyExact(data.tip),
+          amount: formatMoneyExact(data.amount)
+        }));
+        pairApply.hidden = false;
+      } else if (apply && data.held && data.duplicateStatus === 'cancelled' && data.keptAmount === review.keptAmount &&
+          data.paymentUrl?.startsWith('https://checkout.stripe.com/')) {
+        pairUrl = data.paymentUrl;
+        pairOpen.href = pairUrl;
+        pairDownload.hidden = pairOpen.hidden = false;
+        setText(pairStatus, t('pair_done', 'Duplicate withdrawn. Automatic retries paused. Checkout expires %{expiry}.', {
+          kept: formatMoneyExact(data.keptAmount), expiry: new Date(data.expiresAt * 1000).toLocaleString()
+        }));
+        loadReportPreview();
+      } else throw new Error('Unexpected correction result');
+    } catch (error) {
+      var reason = error?.status === 409 && lang === 'en' ? error.rawData?.error : error?.data?.error;
+      setText(pairStatus, reason || t('pair_failed', 'Could not verify the correction.'));
+    } finally {
+      preview.disabled = pairEmail.disabled = reportCampaign.disabled = false;
+    }
+  }
+
   async function downloadReportCsv() {
     if (!currentCampaigns.length) {
       setText(reportStatus, currentCampaigns.length ? '' : t('no_campaigns', 'No campaigns are available for this admin account.'));
@@ -10949,6 +11012,19 @@
       var control = event.target?.closest?.('[data-settings-path]');
       if (control?.dataset?.settingsPath === 'title') updateDerivedCampaignFields(control.dataset.settingsCampaign || selectedCampaignSettingsSlug);
       updateAdminDirtyIndicatorsSoon();
+    });
+  }
+
+  if (pairPanel) {
+    pairEmail.addEventListener('input', resetPairReview);
+    reportCampaign.addEventListener('change', resetPairReview);
+    document.getElementById('admin-pair-form').addEventListener('submit', function(event) {
+      event.preventDefault();
+      resolveFailedPair(false);
+    });
+    pairApply.addEventListener('click', function() { resolveFailedPair(true); });
+    pairDownload.addEventListener('click', function() {
+      if (pairUrl) downloadBlobResult({ blob: new Blob([pairUrl + '\n'], { type: 'text/plain' }) }, 'pledge-payment-link.txt');
     });
   }
 

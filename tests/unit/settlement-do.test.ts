@@ -42,6 +42,19 @@ async function callCoordinator(coordinator: SettlementCoordinator, path: string,
 }
 
 describe('SettlementCoordinator', () => {
+  it('holds one pair across lock releases without allowing a rival or conflicting hold', async () => {
+    const coordinator = new SettlementCoordinator(new MockDurableObjectState() as never, {} as never);
+    const pair = { orderIds: ['original', 'later'] };
+    await callCoordinator(coordinator, '/claim', {});
+    expect((await callCoordinator(coordinator, '/hold-pair', { ...pair, owner: 'rival' })).status).toBe(409);
+    const hold = await callCoordinator(coordinator, '/hold-pair', pair);
+    expect(hold.status).toBe(200);
+    expect((await callCoordinator(coordinator, '/hold-pair', pair)).body).toEqual(hold.body);
+    expect((await callCoordinator(coordinator, '/hold-pair', { orderIds: ['original', 'other'] })).status).toBe(409);
+    await callCoordinator(coordinator, '/release', {});
+    expect((await callCoordinator(coordinator, '/claim', { owner: 'next' })).body.heldOrderIds).toEqual(pair.orderIds);
+  });
+
   it('serializes settlement claims per campaign owner', async () => {
     const coordinator = new SettlementCoordinator(new MockDurableObjectState() as never, {} as never);
 

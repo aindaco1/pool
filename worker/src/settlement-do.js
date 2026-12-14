@@ -36,6 +36,10 @@ export class SettlementCoordinator {
       return this.handleClaim(payload.value);
     }
 
+    if (url.pathname === '/hold-pair') {
+      return this.holdPair(payload.value, body.orderIds);
+    }
+
     if (url.pathname === '/release') {
       return this.handleRelease(payload.value);
     }
@@ -45,6 +49,26 @@ export class SettlementCoordinator {
     }
 
     return jsonResponse({ error: 'Not found' }, 404);
+  }
+
+  // KV replicas can lag behind a correction. Keep both IDs out of collection
+  // even if a different region immediately runs settlement or an old callback.
+  async holdPair(payload, orderIds) {
+    if (!Array.isArray(orderIds) || orderIds.length !== 2 || orderIds[0] === orderIds[1] ||
+        !orderIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id))) {
+      return jsonResponse({ ok: false }, 400);
+    }
+    const result = await this.ctx.storage.transaction(async storage => {
+      const lock = await storage.get(LOCK_KEY);
+      if (lock?.owner !== payload.owner || lock.expiresAt <= Date.now()) return { ok: false };
+      const holds = await storage.get('collection-holds') || [];
+      const existing = holds.find(pair => pair.orderIds.some(id => orderIds.includes(id)));
+      if (existing) return { ok: existing.orderIds.every((id, i) => id === orderIds[i]), startedAt: existing.startedAt };
+      const startedAt = Date.now();
+      await storage.put('collection-holds', [...holds, { orderIds, startedAt }]);
+      return { ok: true, startedAt };
+    });
+    return jsonResponse(result, result.ok ? 200 : 409);
   }
 
   async handleClaim(payload) {
@@ -77,6 +101,7 @@ export class SettlementCoordinator {
       return {
         ok: true,
         locked: false,
+        heldOrderIds: (await storage.get('collection-holds') || []).flatMap(pair => pair.orderIds),
         owner: lock.owner,
         reason: lock.reason,
         acquiredAt: lock.acquiredAt,
