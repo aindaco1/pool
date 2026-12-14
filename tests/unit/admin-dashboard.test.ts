@@ -5319,6 +5319,7 @@ diary:
         if (body.get('ui_mode') === 'custom') {
           expect(session.status).toBe('expired');
           expect(body.get('metadata[channel]')).toBe('manage');
+          expect(body.get('wallet_options[link][display]')).toBe('never');
           expect(body.get('return_url')).toContain('/manage/?t=');
           expect(body.has('success_url')).toBe(false);
           available = true;

@@ -161,7 +161,9 @@ export async function onsiteRecoveryCheckout(stripe, pledge, title, returnUrl, s
   const params = recoveryParams(pledge, title);
   params.metadata.channel = 'manage';
   const created = await stripe.checkout.sessions.create({
-    ...params, ui_mode: 'custom', return_url: returnUrl
+    ...params, ui_mode: 'custom', return_url: returnUrl,
+    // Stripe can offer Link enrollment even with card as the only payment method.
+    wallet_options: { link: { display: 'never' } }
   }, { idempotencyKey: `pool:manage:${id}` });
   if (!created?.id) return null;
   const verified = await stripe.checkout.sessions.retrieve(created.id);
