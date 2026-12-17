@@ -424,7 +424,7 @@ textarea.admin-settings__input--readonly {
 }
 
 .admin-settings__rich-inline,
-.admin-settings__email-list,
+.admin-items,
 .admin-settings__checkbox-list {
   display: grid;
   gap: 8px;
@@ -447,7 +447,7 @@ textarea.admin-settings__input--readonly {
 }
 
 .admin-settings__rich-inline-editor,
-.admin-settings__email-list {
+.admin-items {
   background: $surface--base;
   border: 1px solid $border--strong;
   border-radius: $radius--sm;
@@ -471,7 +471,7 @@ textarea.admin-settings__input--readonly {
   line-height: 1.5;
 }
 
-.admin-settings__email-list {
+.admin-items {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -479,29 +479,35 @@ textarea.admin-settings__input--readonly {
   min-height: 2.625rem;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 
-  &:focus-within,
-  &.is-focused {
+  &:focus-within {
     border-color: $border--strong;
     box-shadow: 0 0 0 3px $color--primary-focus-ring;
     outline: 0;
   }
 }
 
-.admin-settings__email-list-items {
+.admin-items__list {
   display: contents;
 }
 
-.admin-settings__email-token {
+.admin-items__item {
   align-items: center;
   background: $surface--subtle;
   border: 1px solid $border--default;
   border-radius: $radius--sm;
+  box-sizing: border-box;
   display: inline-flex;
   gap: 6px;
+  max-width: 100%;
   padding: 4px 6px;
 }
 
-.admin-settings__email-token button {
+.admin-items__item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-items__item button {
   background: transparent;
   border: 0;
   color: $color--secondary;
@@ -510,7 +516,7 @@ textarea.admin-settings__input--readonly {
   padding: 0 2px;
 }
 
-.admin-settings__email-list-input {
+.admin-items__input {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
@@ -522,13 +528,13 @@ textarea.admin-settings__input--readonly {
   line-height: 1.5;
   margin: 0;
   min-height: 1.75rem;
-  min-width: 12rem;
+  min-width: min(12rem, 100%);
   outline: 0;
   padding: 0;
 }
 
-.admin-settings__email-list-input:focus,
-.admin-settings__email-list-input:focus-visible {
+.admin-items__input:focus,
+.admin-items__input:focus-visible {
   background: transparent;
   border: 0;
   box-shadow: none;

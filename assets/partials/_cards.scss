@@ -170,7 +170,7 @@
     }
     
     &--disabled {
-      opacity: 0.5;
+      border-style: dashed;
       pointer-events: none;
     }
     

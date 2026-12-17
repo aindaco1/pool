@@ -1,5 +1,10 @@
 // Accessibility utilities and focus states
 
+// The muted footer color needs full opacity against Pool's background.
+.site-footer__lang-link {
+  opacity: 1;
+}
+
 // Screen reader only - visually hidden but accessible
 .sr-only,
 .aria-live {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { detectImageType, imageDimensions } from '../shared/dust-wave-platform/packages/media-core/src/image-dimensions.js';
 import { auditPageMetadata } from '../shared/dust-wave-platform/packages/test-core/src/page-metadata.js';
 import { hasCanonicalSitemap } from '../shared/dust-wave-platform/packages/test-core/src/robots.js';
 import fs from 'node:fs';
@@ -9,7 +10,7 @@ import { JSDOM } from 'jsdom';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..');
-const siteDir = process.env.SEO_SITE_DIR || path.join(repoRoot, '_site');
+const siteDir = path.resolve(process.env.SEO_SITE_DIR || path.join(repoRoot, '_site'));
 const configPath = path.join(repoRoot, '_config.yml');
 
 function fail(message) {
@@ -71,6 +72,26 @@ function isShoppingProductRoute(route) {
 
 function campaignSlugForRoute(route) {
   return route.match(/^\/(?:es\/)?campaigns\/([^/]+)\/$/)?.[1] || '';
+}
+
+// Campaign images are rendered on demand. Check static images against the build itself.
+function socialImage(document, route) {
+  const src = document.querySelector('meta[property="og:image"]')?.content;
+  if (!src) return;
+  const url = new URL(src, siteBase);
+  if (url.pathname.startsWith('/share/campaign/') && url.pathname.endsWith('.png')) {
+    return { width: 1200, height: 630, type: 'image/png' };
+  }
+  if (url.origin !== new URL(siteBase).origin) return;
+  const file = path.join(siteDir, decodeURIComponent(url.pathname));
+  if (!file.startsWith(siteDir + path.sep) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+    errors.push(route + ': missing local share image ' + src);
+    return;
+  }
+  const bytes = fs.readFileSync(file);
+  const type = detectImageType(bytes);
+  const size = imageDimensions(bytes, type);
+  if (size) return { ...size, type };
 }
 
 function isNoindex(document) {
@@ -266,7 +287,7 @@ for (const filePath of htmlFiles) {
     }
   }
 
-  errors.push(...auditPageMetadata(document, route));
+  errors.push(...auditPageMetadata(document, route, { image: socialImage(document, route) }));
   errors.push(...auditHreflang(document, {
     route, siteBase, lang, expectedLanguages: alternateLanguages.get(canonical)
   }));

@@ -615,8 +615,8 @@ describe('admin dashboard foundation', () => {
     expect(layout).toContain('id="admin-analytics-summary" class="admin-analytics__summary admin-section-panel"');
     expect(adminScript).toContain("heading.className = 'admin-card-heading admin-analytics__breakdown-title';");
     expect(adminScript).toContain("labelInfo.row.classList.add('admin-card-heading');");
-    expect(adminScript).toContain("input.id = row.inputId || row.id || 'admin-email-list-' + String(collectionFieldIdCounter++);");
-    expect(adminScript).toContain('email.commitPending?.();');
+    expect(adminScript).toContain('window.DustWaveAdminShellMultiItem.create');
+    expect(readRepoFile('_layouts', 'admin.html')).toContain('/admin-shell/src/multi-item-input-browser.js');
     expect(adminScript).toContain("suppress.textContent = t('abandoned_suppression_set', 'Suppress');");
     expect(adminScript).not.toContain("clear.dataset.abandonedSuppressionAction = 'clear'");
     expect(adminScript).toContain("table.className = 'admin-marketing__outcomes-table';");
@@ -767,7 +767,7 @@ describe('admin dashboard foundation', () => {
     expect(archiveCampaignWorkflow).not.toContain('rm -rf');
     expect(adminScss).toContain('overflow: visible;');
     expect(adminScss).not.toContain('.admin-action-dialog__field small');
-    expect(adminScss).toContain('.admin-settings__email-list-input:focus');
+    expect(adminScss).toContain('.admin-items__input:focus');
     expect(adminScss).toContain('.admin-campaign-new-users__row');
     expect(adminScript).toContain('loadedContentBaseRevision');
     expect(adminScript).toContain('pool-admin-content-draft:');
