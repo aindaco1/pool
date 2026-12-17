@@ -33,10 +33,19 @@ function localScriptTags(source: string) {
 }
 
 describe('SEO templates', () => {
-  it('reports missing HTML language links and an inactive canonical sitemap directive', () => {
+  it('reports missing language links, incorrect share metadata and an inactive sitemap directive', () => {
     const site = fs.mkdtempSync(path.join(os.tmpdir(), 'seo-alternates-'));
     try {
-      fs.writeFileSync(path.join(site, 'index.html'), '<html lang="en"><head><link rel="canonical" href="https://site.test/"></head></html>');
+      fs.copyFileSync(path.join(repoRoot, 'assets/images/defaults/dust-wave-square.png'), path.join(site, 'card.png'));
+      fs.writeFileSync(path.join(site, 'index.html'), `
+        <html lang="en"><head>
+          <link rel="canonical" href="https://site.test/">
+          <meta property="og:image" content="https://site.test/card.png?v=1">
+          <meta property="og:image:width" content="1">
+          <meta property="og:image:type" content="image/jpeg">
+          <meta property="og:image:alt" content="The Pool">
+          <meta name="twitter:image:alt" content="Other">
+        </head></html>`);
       fs.writeFileSync(path.join(site, 'sitemap.xml'), `
         <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
           <url><loc>https://site.test/</loc><xhtml:link rel="alternate" hreflang="es" href="https://site.test/es/"/></url>
@@ -47,8 +56,13 @@ describe('SEO templates', () => {
         env: { ...process.env, SEO_SITE_DIR: site, SEO_SITE_BASE: 'https://site.test' },
         encoding: 'utf8'
       });
-      expect(audit.stderr + audit.stdout).toContain('/: hreflang alternates missing es');
-      expect(audit.stderr + audit.stdout).toContain('robots.txt: sitemap directive is missing or not canonical');
+      const report = audit.stderr + audit.stdout;
+      expect(report).toContain('/: incorrect image width');
+      expect(report).toContain('/: incorrect image height');
+      expect(report).toContain('/: incorrect image type');
+      expect(report).toContain('/: missing or mismatched image:alt');
+      expect(report).toContain('/: hreflang alternates missing es');
+      expect(report).toContain('robots.txt: sitemap directive is missing or not canonical');
     } finally {
       fs.rmSync(site, { recursive: true, force: true });
     }

@@ -2384,92 +2384,21 @@
   }
 
   function createEmailListInput(row) {
-    var root = document.createElement('div');
-    root.className = 'admin-settings__email-list';
-    var list = document.createElement('div');
-    list.className = 'admin-settings__email-list-items';
-    var input = document.createElement('input');
-    input.type = 'email';
-    input.inputMode = 'email';
+    var root = window.DustWaveAdminShellMultiItem.create(document, {
+      id: row.inputId || row.id || 'admin-email-list-' + String(collectionFieldIdCounter++),
+      name: row.name,
+      type: 'email',
+      inputMode: 'email',
+      label: row.label || t('email_label_generic', 'Email'),
+      placeholder: row.placeholder,
+      values: Array.isArray(row.rawValue) ? row.rawValue : [row.rawValue || ''],
+      removeLabel: function(email) { return t('remove_email', 'Remove email') + ' ' + email; }
+    });
+    var input = root.querySelector('input');
     input.autocomplete = 'email';
-    input.id = row.inputId || row.id || 'admin-email-list-' + String(collectionFieldIdCounter++);
-    input.name = row.name || input.id;
-    input.className = 'admin-settings__email-list-input';
-    if (row.placeholder) input.placeholder = row.placeholder;
-    input.setAttribute('aria-label', row.label || t('email_label_generic', 'Email'));
     if (row.describedBy) appendDescribedBy(input, row.describedBy);
-    root.value = '';
-
-    function values() {
-      return Array.from(list.querySelectorAll('[data-email-list-value]')).map(function(item) {
-        return item.dataset.emailListValue || '';
-      }).filter(Boolean);
-    }
-    function syncValue() {
-      root.value = values().join(', ');
-      root.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    function syncFocusState() {
-      root.classList.toggle('is-focused', root.contains(document.activeElement));
-    }
-    function addEmail(value) {
-      var email = String(value || '').trim().replace(/,+$/g, '');
-      if (!email || values().includes(email)) return;
-      var item = document.createElement('span');
-      item.className = 'admin-settings__email-token';
-      item.dataset.emailListValue = email;
-      var text = document.createElement('span');
-      text.textContent = email;
-      var remove = document.createElement('button');
-      remove.type = 'button';
-      remove.setAttribute('aria-label', t('remove_email', 'Remove email') + ' ' + email);
-      remove.textContent = 'x';
-      remove.addEventListener('click', function() {
-        item.remove();
-        syncValue();
-        input.focus();
-      });
-      item.append(text, remove);
-      list.append(item);
-      syncValue();
-    }
-    (Array.isArray(row.rawValue) ? row.rawValue : String(row.rawValue || '').split(',')).forEach(addEmail);
-    input.addEventListener('keydown', function(event) {
-      if (event.key === ',' || event.key === 'Enter') {
-        event.preventDefault();
-        addEmail(input.value);
-        input.value = '';
-      } else if (event.key === 'Backspace' && !input.value) {
-        list.lastElementChild?.remove();
-        syncValue();
-      }
-    });
-    input.addEventListener('input', function() {
-      if (!input.value.includes(',')) return;
-      input.value.split(',').forEach(addEmail);
-      input.value = '';
-    });
-    input.addEventListener('blur', function() {
-      addEmail(input.value);
-      input.value = '';
-      window.setTimeout(syncFocusState, 0);
-    });
-    root.addEventListener('focusin', syncFocusState);
-    root.addEventListener('focusout', function() {
-      window.setTimeout(syncFocusState, 0);
-    });
-    root.commitPending = function() {
-      addEmail(input.value);
-      input.value = '';
-    };
-    root.clear = function() {
-      list.replaceChildren();
-      input.value = '';
-      syncValue();
-    };
-    root.emailValues = values;
-    root.append(list, input);
-    syncValue();
+    // Read pending text without committing it during a dirty-state check.
+    Object.defineProperty(root, 'value', { get: function() { return root.values().join(', '); } });
     return root;
   }
 
@@ -5123,7 +5052,6 @@
       var row = control.closest('tr');
       return options?.includeHidden || !row || !row.hidden;
     }).flatMap(function(control) {
-      if (typeof control.commitPending === 'function') control.commitPending();
       if (control.dataset.settingsInput === 'time' && control.dataset.settingsTimeHourPath) {
         return collectCompoundTimeChanges(control);
       }
@@ -6324,7 +6252,6 @@
     form.append(labelInfo.row, email, actions, status);
     form.addEventListener('submit', function(event) {
       event.preventDefault();
-      email.commitPending?.();
       mutateAbandonedCheckoutSuppression(campaignSlug, email.value, true, status, email);
     });
     container.append(form);
@@ -10089,7 +10016,6 @@
     }, async function(form, status) {
       if (campaignSave && !await saveCampaignProject({ ifNeeded: true })) throw new Error(t('campaign_save_failed', 'Unable to save the project. Your edits have been kept.'));
       var reviewers = form.querySelector('[data-campaign-preview-reviewers]');
-      if (reviewers?.commitPending) reviewers.commitPending();
       setText(status, t('campaign_preview_publishing', 'Creating your preview link...'));
       var data = await requestJson('/admin/campaign-preview/publish', {
         method: 'POST',

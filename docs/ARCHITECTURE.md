@@ -24,10 +24,11 @@ of creating a second content catalog in KV. Save writes a working copy; Publish 
 
 ### Shared Foundations
 
-Immutable gitlinks pin Dust Wave Platform 0.58.0 (`d90ab548158005acdab483a0e76034aeb1a61726`)
-and Dust Wave Jekyll Template. Admin Shell 0.21.0 supplies the shared block composer and table row controls. Site Shell 0.6.1 supplies checkout utilities,
-Tax Core 0.4.1 supplies postal/local-rate references, and Design Core 0.3.1
-supplies mobile input sizing.
+Pool pins Dust Wave Platform and Dust Wave Jekyll Template by commit.
+The [Platform pin test](../tests/unit/platform-pin.test.ts) lists the exact
+package versions. Admin Shell supplies the block composer, table row controls
+and multi-item email fields. Site Shell provides checkout utilities, Tax Core
+provides postal and local rate data, and Design Core provides mobile input sizing.
 Platform supplies characterized Worker, admin, browser, design, build, release,
 shipping, tax, inventory, media, test, and local product-video mechanics.
 Jekyll Template supplies manifest-bound source-upgrade files whose runtime

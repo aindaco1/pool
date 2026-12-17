@@ -36,9 +36,10 @@
   {%- assign image_url = site_base | append: image_url -%}
 {%- endunless -%}
 {%- assign image_alt = include.image_alt | default: page.hero_image_alt | default: site.seo.default_social_image_alt | default: raw_title | default: platform_title | strip_html | strip_newlines | replace: '  ', ' ' | strip -%}
-{%- assign image_width = include.image_width | default: page.social_image_width -%}
-{%- assign image_height = include.image_height | default: page.social_image_height -%}
-{%- assign image_type = include.image_type | default: page.social_image_type -%}
+{%- assign image_metadata = image_path | local_image_dimensions -%}
+{%- assign image_width = include.image_width | default: page.social_image_width | default: image_metadata.width -%}
+{%- assign image_height = include.image_height | default: page.social_image_height | default: image_metadata.height -%}
+{%- assign image_type = include.image_type | default: page.social_image_type | default: image_metadata.type -%}
 {%- assign twitter_handle = site.seo.x_handle | default: '' | replace: '@', '' | strip -%}
 {%- assign twitter_card = include.twitter_card -%}
 {%- assign article_published_time = page.published_at | default: page.start_date -%}

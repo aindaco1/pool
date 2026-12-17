@@ -1,37 +1,7 @@
 import { test, expect } from '@playwright/test';
-import path from 'node:path';
+import { expectNoAxeViolations } from './helpers/accessibility';
 import { expectNoHorizontalOverflow } from './helpers/mobile';
 import { expectAriaSnapshotToContain } from './helpers/aria';
-
-const axePath = path.resolve(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js');
-
-async function runAxe(page: any) {
-  await page.route('**/__axe-core.js', async (route: any) => {
-    await route.fulfill({
-      path: axePath,
-      contentType: 'application/javascript'
-    });
-  });
-  await page.addScriptTag({ url: '/__axe-core.js' });
-  return page.evaluate(async () => {
-    // @ts-ignore
-    return window.axe.run(document, {
-      rules: {
-        'color-contrast': { enabled: false }
-      }
-    });
-  });
-}
-
-async function expectNoAxeViolations(page: any) {
-  const results = await runAxe(page);
-  expect(
-    results.violations,
-    results.violations
-      .map((violation: any) => `${violation.id}: ${violation.help}`)
-      .join('\n')
-  ).toEqual([]);
-}
 
 const JSON_HEADERS = {
   'content-type': 'application/json',

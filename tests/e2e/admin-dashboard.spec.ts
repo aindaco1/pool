@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { expectNoAxeViolations } from './helpers/accessibility';
 import fs from 'node:fs';
 import path from 'node:path';
 import { markdownToEditorHtml } from '../../shared/dust-wave-platform/packages/admin-shell/src/editor-codec.js';
@@ -10,7 +11,6 @@ const JSON_HEADERS = {
   'access-control-allow-origin': SITE_BASE,
   'access-control-allow-credentials': 'true'
 };
-const axePath = path.resolve(process.cwd(), 'node_modules', 'axe-core', 'axe.min.js');
 const performanceBudgets = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'config', 'performance-budgets.json'), 'utf8'));
 const tinyPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
@@ -35,31 +35,6 @@ function withFieldHelp<T extends { label: string; help?: string }>(row: T): T {
     ...row,
     help: row.help || `Explains the ${row.label} field.`
   };
-}
-
-async function runAxe(page: any) {
-  await page.route('**/__axe-core.js', async (route: any) => {
-    await route.fulfill({
-      path: axePath,
-      contentType: 'application/javascript'
-    });
-  });
-  await page.addScriptTag({ url: '/__axe-core.js' });
-  return page.evaluate(async () => {
-    return (window as any).axe.run(document, {
-      rules: {
-        'color-contrast': { enabled: false }
-      }
-    });
-  });
-}
-
-async function expectNoAxeViolations(page: any) {
-  const results = await runAxe(page);
-  expect(
-    results.violations,
-    results.violations.map((violation: any) => `${violation.id}: ${violation.help}`).join('\n')
-  ).toEqual([]);
 }
 
 async function routeAdminWorker(page: any, options: { role?: AdminRole } = {}) {
@@ -3464,6 +3439,40 @@ test.describe('Admin Dashboard', () => {
     expect(calls.projectPublish).toHaveLength(1);
   });
 
+  test('shares email entry across campaign reports and reminder suppression', async ({ page }) => {
+    const calls = await signInWithMagicToken(page);
+    await selectAdminSection(page, 'Campaigns');
+    const recipients = page.locator('[data-settings-path="runner_report_emails"]');
+    const input = recipients.locator('input');
+    const save = page.locator('#admin-campaign-save');
+    await input.fill('second@example.com,runner@example.com,third@example.com');
+    await expect(recipients.getByRole('button')).toHaveCount(3);
+    await input.press('Backspace');
+    await recipients.getByRole('button', { name: 'Remove email second@example.com' }).click();
+    await expect(input).toBeFocused();
+    await expect(save).toBeDisabled();
+    await input.fill('pending@example.com');
+    await expect(save).toBeEnabled();
+    await expect(input).toHaveValue('pending@example.com');
+    await save.click();
+    await expect.poll(() => calls.projectSave.length).toBe(1);
+    expect(calls.projectSave[0].changes).toContainEqual(expect.objectContaining({
+      path: 'runner_report_emails', value: 'runner@example.com, pending@example.com'
+    }));
+    await expect(save).toBeDisabled();
+    await selectAdminSection(page, 'Marketing');
+    const suppression = page.locator('input[name="abandonedCheckoutEmail"]');
+    await expect(suppression).toHaveAttribute('aria-describedby', /admin-abandoned-suppression/);
+    await suppression.fill('first@example.com');
+    await suppression.press('Enter');
+    expect(calls.abandonedSuppression).toHaveLength(0);
+    await suppression.fill('second@example.com');
+    await page.locator('[data-abandoned-suppression-action="suppress"]').click();
+    await expect.poll(() => calls.abandonedSuppression.map(call => call.body.email))
+      .toEqual(['first@example.com', 'second@example.com']);
+    await expect(page.locator('.admin-marketing__suppression-email-list .admin-items__item')).toHaveCount(0);
+  });
+
   test('saves assigned campaign runner opt-outs before publishing them', async ({ page }) => {
     const calls = await signInWithMagicToken(page);
     await selectAdminSection(page, 'Campaigns');
@@ -3590,8 +3599,13 @@ test.describe('Admin Dashboard', () => {
     await expect(dialog).toBeVisible();
     expect(calls.projectSave).toHaveLength(2);
     expect(calls.projectSave[1].draft.longContent[0].body).toContain('Latest revision');
+    const reviewers = dialog.locator('[data-campaign-preview-reviewers] input');
+    await reviewers.fill('reviewer@example.com');
+    await reviewers.press('Enter');
+    await reviewers.fill('other@example.com');
     await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toHaveCount(0);
+    expect(calls.previewPublish[0].reviewerEmails).toBe('reviewer@example.com, other@example.com');
     expect(calls.previewPublish[0].workingRevision).toBe('draft:e2e-2');
     expect(calls.projectPublish).toHaveLength(0);
     await expect(page.locator('#admin-campaign-save')).toBeDisabled();

@@ -7,7 +7,7 @@ module Jekyll
     def local_image_dimensions(src)
       site = @context.registers[:site]
       source = site&.source
-      src_path = src.to_s.split('?').first
+      src_path = src.to_s.split(/[?#]/).first.to_s
       return {} if source.nil? || src_path.empty? || !src_path.start_with?('/')
 
       absolute_source = File.expand_path(source)
@@ -36,14 +36,14 @@ module Jekyll
       return unless data.bytesize >= 24 && data.start_with?("\x89PNG\r\n\x1A\n".b)
 
       width, height = data.byteslice(16, 8).unpack('NN')
-      { 'width' => width, 'height' => height }
+      { 'width' => width, 'height' => height, 'type' => 'image/png' }
     end
 
     def gif_dimensions(data)
       return unless data.bytesize >= 10 && (data.start_with?('GIF87a') || data.start_with?('GIF89a'))
 
       width, height = data.byteslice(6, 4).unpack('vv')
-      { 'width' => width, 'height' => height }
+      { 'width' => width, 'height' => height, 'type' => 'image/gif' }
     end
 
     def jpeg_dimensions(data)
@@ -64,7 +64,7 @@ module Jekyll
           return if segment.nil? || segment.bytesize < 5
 
           height, width = segment.byteslice(1, 4).unpack('nn')
-          return { 'width' => width, 'height' => height }
+          return { 'width' => width, 'height' => height, 'type' => 'image/jpeg' }
         end
 
         index += segment_length
@@ -90,7 +90,7 @@ module Jekyll
 
         width = 1 + little_endian_24(data.byteslice(24, 3))
         height = 1 + little_endian_24(data.byteslice(27, 3))
-        { 'width' => width, 'height' => height }
+        { 'width' => width, 'height' => height, 'type' => 'image/webp' }
       when 'VP8L'
         return unless data.bytesize >= 25 && data.getbyte(20) == 0x2F
 
@@ -100,13 +100,13 @@ module Jekyll
         b3 = data.getbyte(24)
         width = 1 + (((b1 & 0x3F) << 8) | b0)
         height = 1 + (((b3 & 0x0F) << 10) | (b2 << 2) | ((b1 & 0xC0) >> 6))
-        { 'width' => width, 'height' => height }
+        { 'width' => width, 'height' => height, 'type' => 'image/webp' }
       when 'VP8 '
         return unless data.bytesize >= 30
 
         width = data.byteslice(26, 2).unpack1('v') & 0x3FFF
         height = data.byteslice(28, 2).unpack1('v') & 0x3FFF
-        { 'width' => width, 'height' => height }
+        { 'width' => width, 'height' => height, 'type' => 'image/webp' }
       end
     end
 

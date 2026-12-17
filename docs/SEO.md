@@ -63,6 +63,15 @@ The main implementation files are:
 
 Campaign social previews default to a Worker-generated, crawler-friendly PNG that uses live campaign progress. A campaign can still override that with `social_image` when it needs a fixed static raster image, ideally JPEG or PNG at `1200 x 630`.
 
+For local images, Jekyll reads the dimensions and media type from the image
+file. Explicit page metadata takes precedence. For a custom remote image,
+set `social_image_width`, `social_image_height` and `social_image_type`
+alongside `social_image`. The build never fetches remote images.
+
+`npm run test:seo` compares Open Graph and X titles, descriptions, images
+and alt text. It checks local PNG and JPEG metadata against the generated
+files and validates the 1200 × 630 PNG metadata for Worker campaign cards.
+
 The public Open Graph route is:
 
 - `/share/campaign/{slug}.png?lang=en`
