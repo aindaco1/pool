@@ -46,6 +46,10 @@ test.describe('Public Page Keyboard Controls', () => {
     const mobileShare = page.locator('.campaign-header .campaign-share--mobile');
     await expect(sidebarShare).toBeVisible();
     await expect(mobileShare).toBeHidden();
+    const rows = await sidebarShare.locator('[data-campaign-share-target]').evaluateAll(
+      (links) => new Set(links.map((link) => link.getBoundingClientRect().top)).size,
+    );
+    expect(rows).toBe(1);
     await expect(sidebarShare.locator('.campaign-share__label')).toHaveCount(0);
     await expect(sidebarShare.locator('[data-campaign-share-target="copy"]')).toHaveCount(0);
     await expect(sidebarShare).toHaveAttribute('data-share-text', /HAND RELATIONS is launching Dec 1, 2098\. Follow the campaign and help it start strong:/);

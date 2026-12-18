@@ -239,6 +239,8 @@ $campaign-share-tablet-breakpoint: 1200px;
 
 .campaign-share {
   @include stack($space-xs);
+  container-type: inline-size;
+  width: 100%;
   align-items: flex-start;
   min-width: 0;
   text-align: left;
@@ -271,9 +273,16 @@ $campaign-share-tablet-breakpoint: 1200px;
   }
 
   &__links {
-    --share-gap: clamp(2px, 1vw, #{$space-xs});
-    min-width: 0;
+    --share-gap: 4px 0;
+    --share-width: 304px;
+    width: 100%;
+    justify-content: space-between;
     margin-inline: 0;
+
+    // Use two even rows when six 44px targets no longer fit.
+    @container (max-width: 269px) {
+      --share-width: 148px;
+    }
   }
 
   &__link {
