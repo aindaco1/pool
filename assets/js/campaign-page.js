@@ -130,67 +130,24 @@ function initSupportScroll() {
   });
 }
 
-function shareUrlWithSafeQueryParams(fallbackUrl) {
-  let shareUrl;
-  try {
-    shareUrl = new URL(fallbackUrl || window.location.href, window.location.origin);
-  } catch {
-    shareUrl = new URL(window.location.href);
-  }
-
-  let currentUrl;
-  try {
-    currentUrl = new URL(window.location.href);
-  } catch {
-    return shareUrl.toString();
-  }
-
-  SHARE_QUERY_ALLOWLIST.forEach((key) => {
-    shareUrl.searchParams.delete(key);
-    currentUrl.searchParams.getAll(key).forEach((value) => {
-      if (value) {
-        shareUrl.searchParams.append(key, value);
-      }
-    });
-  });
-
-  return shareUrl.toString();
-}
-
-function shareHrefForTarget(target, title, text, shareUrl) {
-  const shareMessage = String(text || title || '').trim();
-  const shareText = `${shareMessage} ${shareUrl}`.trim();
-  switch (target) {
-    case 'bluesky':
-      return `https://bsky.app/intent/compose?text=${encodeURIComponent(shareText)}`;
-    case 'x':
-      return `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareMessage)}&url=${encodeURIComponent(shareUrl)}`;
-    case 'threads':
-      return `https://www.threads.net/intent/post?text=${encodeURIComponent(shareText)}`;
-    case 'facebook':
-      return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
-    case 'sms':
-      return `sms:?&body=${encodeURIComponent(shareText)}`;
-    case 'email':
-      return `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(shareText)}`;
-    default:
-      return '';
-  }
-}
-
 function initCampaignShareLinks() {
+  // Keep the published campaign path. Only forward known attribution keys,
+  // including repeated values, to both the header and sidebar.
+  const current = new URLSearchParams(window.location.search);
   document.querySelectorAll('[data-campaign-share]').forEach((panel) => {
-    const title = panel.getAttribute('data-share-title') || document.title;
-    const text = panel.getAttribute('data-share-text') || title;
-    const shareUrl = shareUrlWithSafeQueryParams(panel.getAttribute('data-share-url'));
-
-    panel.querySelectorAll('[data-campaign-share-target]').forEach((control) => {
-      const target = control.getAttribute('data-campaign-share-target') || '';
-      const href = shareHrefForTarget(target, title, text, shareUrl);
-      if (href && control instanceof HTMLAnchorElement) {
-        control.href = href;
+    const { shareTitle: title, shareText: text, shareUrl } = panel.dataset;
+    if (!shareUrl) return;
+    const url = new URL(shareUrl, window.location.origin);
+    url.search = '';
+    url.hash = '';
+    for (const key of SHARE_QUERY_ALLOWLIST) {
+      for (const value of current.getAll(key)) {
+        if (value) url.searchParams.append(key, value);
       }
-    });
+    }
+    window.DustWaveShareBar?.enhanceLinks(panel, {
+      title: title || document.title, text, url: url.href
+    }, 'data-campaign-share-target');
   });
 }
 

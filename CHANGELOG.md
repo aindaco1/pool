@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Campaigns now use Site Shell for six responsive share links. Both placements retain localized campaign copy, SMS, email subjects, referral codes and UTM attribution.
+
 ## 1.3.0 — 2026-12-05
 
 ### Dashboard update after the original tag

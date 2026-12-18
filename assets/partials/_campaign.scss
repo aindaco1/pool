@@ -271,23 +271,14 @@ $campaign-share-tablet-breakpoint: 1200px;
   }
 
   &__links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: $space-xs;
+    --share-gap: clamp(2px, 1vw, #{$space-xs});
     min-width: 0;
-
-    @media (max-width: $campaign-share-tablet-breakpoint) {
-      justify-content: center;
-    }
+    margin-inline: 0;
   }
 
   &__link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
+    width: 44px;
+    height: 44px;
     border: 1px solid $border--default;
     border-radius: $radius--chip;
     background: $surface--base;
@@ -313,10 +304,6 @@ $campaign-share-tablet-breakpoint: 1200px;
       outline-offset: 2px;
     }
 
-    @include xsm {
-      width: 38px;
-      height: 38px;
-    }
   }
 
   &__icon-wrap {

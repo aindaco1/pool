@@ -18,6 +18,8 @@
       {% assign campaign_hero_has_remote_video = true %}
     {% endif %}
   {% endif %}
+  {% assign shell = "/shared/dust-wave-platform/packages/site-shell/src" %}
+  <link rel="stylesheet" href="{{ shell }}/share-bar.css?v={{ asset_version }}">
   {% include cart-head.html %}
   {% assign campaign_hero_preload_image = "" %}
   {% if campaign_hero_has_youtube_video %}
@@ -387,6 +389,8 @@
   <script data-cfasync="false" src="/assets/js/campaign.js?v={{ asset_version }}" defer></script>
   <script data-dustwave-video-posters="true" data-poster-global="PoolVideoPosters" data-poster-cache-key="pool_first_frame_poster" data-poster-url-base="document-base" data-cfasync="false" src="/shared/dust-wave-platform/packages/site-shell/src/video-first-frame-poster-browser.js" defer></script>
   <script data-cfasync="false" src="/shared/dust-wave-platform/packages/admin-shell/src/turnstile-browser.js?v={{ asset_version }}" defer></script>
+  <script data-cfasync="false" src="{{ shell }}/share-links-browser.js?v={{ asset_version }}" defer></script>
+  <script data-cfasync="false" src="{{ shell }}/share-bar-browser.js?v={{ asset_version }}" defer></script>
   <script
     data-cfasync="false"
     src="/assets/js/campaign-page.js"

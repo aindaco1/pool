@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import '../../shared/dust-wave-platform/packages/site-shell/src/share-links-browser.js';
+import '../../shared/dust-wave-platform/packages/site-shell/src/share-bar-browser.js';
+
 const repoRoot = resolve(__dirname, '..', '..');
 
 function renderCampaignPage() {
@@ -174,6 +177,26 @@ describe('campaign page script', () => {
     expect(email.href).toContain('body=Help%20Demo%20campaign%20reach%20its%20goal.%20Pledge%20or%20share%20before%20the%20deadline%3A%20https%3A%2F%2Fpool.test%2Fcampaigns%2Fdemo%2F%3Fref%3Dabc%26utm_source%3Dnewsletter');
     expect(bluesky.href).not.toContain('token');
     expect(document.querySelector('[data-campaign-share-target="copy"]')).toBeNull();
+  });
+
+  it('keeps all seven attribution keys, repeated referrals and translated campaign copy across six destinations', async () => {
+    const query = 'ref=first&ref=second&referral=team%2Bname&utm_source=a&utm_medium=b&utm_campaign=c&utm_content=d&utm_term=e';
+    window.history.replaceState({}, '', '/es/campaigns/demo/?' + query + '&ref=&token=private&email=private#private');
+    const panel = document.querySelector<HTMLElement>('[data-campaign-share]')!;
+    panel.dataset.shareUrl = 'https://pool.test/es/campaigns/demo/';
+    panel.dataset.shareText = '¡Comparte y apoya!';
+    await import('../../assets/js/campaign-page.js');
+    const expected = panel.dataset.shareUrl + '?' + query;
+    const controls = panel.querySelectorAll<HTMLAnchorElement>('a');
+    expect(controls).toHaveLength(6);
+    for (const a of controls) {
+      const link = new URL(a.href);
+      expect(a.href).not.toContain('private');
+      expect([...link.searchParams.values()].some(value => value.endsWith(expected))).toBe(true);
+      if (a.dataset.campaignShareTarget === 'sms' || a.dataset.campaignShareTarget === 'email') {
+        expect(link.searchParams.get('body')).toBe('¡Comparte y apoya! ' + expected);
+      }
+    }
   });
 
   it('submits upcoming campaign launch reminder signups to the Worker', async () => {
