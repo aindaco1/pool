@@ -1917,11 +1917,12 @@ describe('worker operational integrity', () => {
 
     const response = await worker.fetch(
       new Request('https://pool.test/share/campaign/hand-relations.png?lang=es'),
-      env,
+      { ...env, CORS_ALLOWED_ORIGIN: 'https://pool.test' },
       { waitUntil: () => {} }
     );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://pool.test');
     expect(response.headers.get('Content-Type')).toContain('image/png');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store, max-age=0');
     const bytes = new Uint8Array(await response.arrayBuffer());
@@ -1969,11 +1970,12 @@ describe('worker operational integrity', () => {
 
     const response = await worker.fetch(
       new Request('https://pool.test/share/campaign/hand-relations.png', { method: 'HEAD' }),
-      env,
+      { ...env, CORS_ALLOWED_ORIGIN: 'https://pool.test' },
       { waitUntil: () => {} }
     );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://pool.test');
     expect(response.headers.get('Content-Type')).toContain('image/png');
     expect(await response.text()).toBe('');
   });

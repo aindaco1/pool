@@ -145,9 +145,14 @@ function initCampaignShareLinks() {
         if (value) url.searchParams.append(key, value);
       }
     }
-    window.DustWaveShareBar?.enhanceLinks(panel, {
-      title: title || document.title, text, url: url.href
-    }, 'data-campaign-share-target');
+    const sharing = window.DustWaveShareBar;
+    const data = { title: title || document.title, text, url: url.href };
+    sharing?.enhanceLinks(panel, data, 'data-campaign-share-target');
+    const row = panel.querySelector('.campaign-share__links');
+    if (!sharing?.imageButton || !row || row.querySelector('[data-instagram]')) return;
+    const button = sharing.imageButton(document.body, data, { brand: 'The Pool', background: '#101010' });
+    button.className = 'campaign-share__link';
+    row.append(button);
   });
 }
 
