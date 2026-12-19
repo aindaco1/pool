@@ -150,7 +150,11 @@ function initCampaignShareLinks() {
     sharing?.enhanceLinks(panel, data, 'data-campaign-share-target');
     const row = panel.querySelector('.campaign-share__links');
     if (!sharing?.imageButton || !row || row.querySelector('[data-instagram]')) return;
-    const button = sharing.imageButton(document.body, data, { brand: 'The Pool', background: '#101010' });
+    const button = sharing.imageButton(document.body, data, {
+      brand: 'The Pool', background: '#f5f5f2', ink: '#101215',
+      title: data.title.replace(/ · The Pool$/, ''), layout: 'center',
+      src: panel.dataset.shareImage || undefined
+    });
     button.className = 'campaign-share__link';
     row.append(button);
   });
