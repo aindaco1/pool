@@ -34,6 +34,9 @@
   {% endif %}
   {% capture campaign_worker_social_image %}{{ site.platform.worker_url | default: site.platform.site_url | default: site.url }}/share/campaign/{{ page.slug | uri_escape }}.png?lang={{ current_lang | uri_escape }}{% endcapture %}
   {% assign campaign_social_image = page.social_image | default: campaign_worker_social_image %}
+  {% if page.test_only and campaign_social_image == campaign_worker_social_image %}
+    {% assign campaign_social_image = site.platform.default_social_image_path %}
+  {% endif %}
   {% if campaign_social_image == campaign_worker_social_image %}
     {% assign campaign_social_image_width = page.social_image_width | default: 1200 %}
     {% assign campaign_social_image_height = page.social_image_height | default: 630 %}

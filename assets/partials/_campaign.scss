@@ -274,12 +274,27 @@ $campaign-share-tablet-breakpoint: 1200px;
 
   &__links {
     --share-gap: 4px 0;
-    --share-width: 304px;
+    --share-width: 340px;
+    .campaign-share--mobile &:has([data-instagram]) {
+      @container (max-width: 307px) {
+        --share-width: 192px;
+        justify-content: center;
+        gap: 4px;
+      }
+    }
     width: 100%;
     justify-content: space-between;
     margin-inline: 0;
 
-    // Use two even rows when six 44px targets no longer fit.
+    // Borrow a little of the sidebar card padding for the seventh 44px target.
+    .campaign-share--sidebar &:has([data-instagram]) {
+      @container (min-width: 300px) and (max-width: 319px) {
+        width: 320px;
+        align-self: center;
+      }
+    }
+
+    // Keep the original six no-script links balanced in narrow columns.
     @container (max-width: 269px) {
       --share-width: 148px;
     }

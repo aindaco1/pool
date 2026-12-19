@@ -21602,6 +21602,7 @@ async function handleGetCampaignShareCardPng(campaignSlug, request, env) {
       status: 200,
       headers: {
         'Content-Type': 'image/png',
+        'Access-Control-Allow-Origin': getAllowedOrigin(env, false),
         'Cache-Control': shareCardCacheControl,
         ...SECURITY_HEADERS
       }
@@ -21621,6 +21622,7 @@ async function handleGetCampaignShareCardPng(campaignSlug, request, env) {
     status: 200,
     headers: {
       'Content-Type': 'image/png',
+      'Access-Control-Allow-Origin': getAllowedOrigin(env, false),
       'Cache-Control': shareCardCacheControl,
       'Content-Length': String(png.byteLength),
       ...SECURITY_HEADERS

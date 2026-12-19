@@ -46,7 +46,8 @@ test.describe('Public Page Keyboard Controls', () => {
     const mobileShare = page.locator('.campaign-header .campaign-share--mobile');
     await expect(sidebarShare).toBeVisible();
     await expect(mobileShare).toBeHidden();
-    const rows = await sidebarShare.locator('[data-campaign-share-target]').evaluateAll(
+    await expect(sidebarShare.locator('[data-instagram]')).toBeVisible();
+    const rows = await sidebarShare.locator('.campaign-share__links > *').evaluateAll(
       (links) => new Set(links.map((link) => link.getBoundingClientRect().top)).size,
     );
     expect(rows).toBe(1);
