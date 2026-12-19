@@ -19,6 +19,7 @@
   class="campaign-share {{ include.class | default: '' }}"
   aria-label="{% include t.html key="campaign.share_label" lang=current_lang %}"
   data-campaign-share
+  data-share-image="{{ page.hero_image | default: page.hero_image_wide | escape }}"
   data-share-url="{{ campaign_share_url | strip | escape }}"
   data-share-title="{{ campaign_share_title | escape }}"
   data-share-text="{{ campaign_share_message | escape }}">
