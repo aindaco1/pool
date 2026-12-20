@@ -354,8 +354,7 @@
         results.append(summary);
         var statusHelp = createProductLabelRow(
           t('admin_audit_status', 'Status / changes'),
-          t('admin_audit_status_help', 'Status / changes reports an event\'s outcome and any fields it changed. No additional details means the event did not report either.'),
-          'admin-audit-status'
+          t('admin_audit_status_help', 'Status / changes reports an event\'s outcome and any fields it changed. No additional details means the event did not report either.')
         );
         statusHelp.row.classList.add('admin-settings__label');
         results.append(statusHelp.row);
@@ -475,7 +474,7 @@
           var wrapper = document.createElement('div');
           wrapper.className = 'admin-audit-review__field';
           var id = 'admin-audit-' + field.name;
-          var labelRow = createProductLabelRow(field.label, field.help, id, { htmlFor: id });
+          var labelRow = createProductLabelRow(field.label, field.help, { htmlFor: id });
           var control;
           if (field.type === 'action-select' || field.type === 'campaign-select') {
             control = document.createElement('select');

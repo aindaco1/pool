@@ -1350,7 +1350,16 @@ test.describe('Admin Dashboard', () => {
     await expect(page.locator('label .admin-settings__help-button')).toHaveCount(0);
     await expect(page.locator('[data-settings-path="platform.site_url"]')).toHaveValue('https://pool.dustwave.xyz');
     await expect(page.locator('[data-settings-path="platform.worker_url"]')).toHaveValue('https://pledge.dustwave.xyz');
-    await expect(page.locator('[data-settings-path="platform.worker_url"]')).toHaveAttribute('aria-describedby', /admin-setting-help-/);
+    const workerHelp = page.getByRole('button', { name: 'About Production Worker URL' });
+    await workerHelp.focus();
+    const workerTip = page.getByRole('tooltip');
+    await expect(workerTip).toBeVisible();
+    const workerHelpId = await workerTip.getAttribute('id');
+    expect(workerHelpId).toMatch(/^admin-setting-help-/);
+    await expect(page.locator('[data-settings-path="platform.worker_url"]')).toHaveAttribute('aria-describedby', workerHelpId!);
+    await workerHelp.press('Escape');
+    await expect(workerTip).toBeHidden();
+    await expect(workerHelp).toBeFocused();
     await selectSettingsSection(page, 'Runtime diagnostics');
     await expect(page.locator('#admin-settings-publish')).toBeHidden();
     await expect(page.locator('#admin-panel-settings .admin-settings__header')).toHaveJSProperty('offsetHeight', Math.round(settingsHeaderHeight));
@@ -3462,7 +3471,7 @@ test.describe('Admin Dashboard', () => {
     await expect(save).toBeDisabled();
     await selectAdminSection(page, 'Marketing');
     const suppression = page.locator('input[name="abandonedCheckoutEmail"]');
-    await expect(suppression).toHaveAttribute('aria-describedby', /admin-abandoned-suppression/);
+    await expect(suppression).toHaveAccessibleDescription(/Suppress stops abandoned-checkout reminders/);
     await suppression.fill('first@example.com');
     await suppression.press('Enter');
     expect(calls.abandonedSuppression).toHaveLength(0);

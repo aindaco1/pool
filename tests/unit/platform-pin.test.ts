@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 const repositoryRoot = process.cwd();
 const platformRoot = `${repositoryRoot}/shared/dust-wave-platform`;
-const expectedCommit = '5009d9deea1d9d3a958d00e6ccbc2786f9fdd2e1';
+const expectedCommit = '55a2d2bf71ea91fd8ad23740ee3cd680d86d1153';
 const packages = {
-  "admin-shell": "0.24.0",
+  "admin-shell": "0.25.0",
   "build-core": "0.3.0",
   "design-core": "0.3.1",
   "inventory-core": "0.1.0",
@@ -29,7 +29,7 @@ function readJson(relativePath: string) {
 describe('shared platform pin', () => {
   it('checks the reviewed checkout, gitlink, remote and package versions', () => {
     assertConsumerPin({ root: repositoryRoot, expectedCommit, packages });
-    expect(readJson('shared/dust-wave-platform/package.json').version).toBe('0.77.0');
+    expect(readJson('shared/dust-wave-platform/package.json').version).toBe('0.78.0');
     expect(readFileSync('.gitmodules', 'utf8')).not.toMatch(/^\s*branch\s*=/m);
   });
 
@@ -52,6 +52,7 @@ describe('shared platform pin', () => {
       'packages/admin-shell/src/block-editor.js',
       'packages/admin-shell/src/feedback-browser.js',
       'packages/admin-shell/src/feedback.js',
+      'packages/admin-shell/src/field-help-browser.js',
       'packages/admin-shell/src/table-rows-browser.js',
       'packages/admin-shell/src/multi-item-input-browser.js',
       'packages/admin-shell/src/tabs-browser.js',
