@@ -86,6 +86,8 @@ GitHub-backed publish actions require the deployed Worker to have `GITHUB_TOKEN`
 
 ## Top-Level Tabs
 
+Hover over an info button or focus it with the keyboard to read field help. Tap or click to keep it open. Press Escape, tap again, or click outside to dismiss it.
+
 The top-level dashboard order is:
 
 1. **Settings**: platform configuration, branding/SEO, checkout, pricing, tax, shipping, runner reports, design, users, admin sessions, audit history, plan usage, performance, debug, credential status, and runtime diagnostics.

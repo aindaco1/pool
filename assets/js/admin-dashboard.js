@@ -1,6 +1,8 @@
 (function() {
   'use strict';
 
+  var { mount: mountFieldHelp, describe: appendDescribedBy, describeGroup: describeCompositeControl } = window.DustWaveAdminShellFieldHelp;
+  var createFieldHelp = mountFieldHelp(document, { iconClass: 'admin-content-block__icon' });
   var sharedBlockEditor = window.DustWaveAdminShellBlockEditor;
   var contentBlockModel = sharedBlockEditor.createBlockModel({ getTypes: activeContentBlockTypes, getVideoProviders: activeContentVideoProviders });
   var contentBlockComposers = new WeakMap();
@@ -1425,7 +1427,7 @@
     var titleText = document.createElement('span');
     titleText.textContent = provider?.name || t('plan_usage_provider', 'Provider');
     title.append(titleText);
-    var providerHelp = createHelpControl(titleText.textContent, planUsageProviderHelp(provider), 'plan-usage-provider-' + String(provider?.id || 'provider'));
+    var providerHelp = createHelpControl(titleText.textContent, planUsageProviderHelp(provider));
     if (providerHelp) title.append(providerHelp);
     var plan = document.createElement('span');
     plan.textContent = provider?.planName || t('plan_usage_plan_unknown', 'Plan unknown');
@@ -1752,8 +1754,7 @@
 
   /* Admin session and audit rendering live in admin-settings-review.js so these
      privileged, infrequently used views do not inflate the initial dashboard bundle. */
-  function appendSettingsControl(parent, row, section, index) {
-    var describedById = settingsHelpId(row, section?.title, index);
+  function appendSettingsControl(parent, row, section, describedById) {
     if (row?.input === 'plan-usage') {
       var tracker = createPlanUsageTracker();
       describeCompositeControl(tracker, describedById, row?.label || '');
@@ -1872,51 +1873,50 @@
       }
       return false;
     }
-    settingsRowsForRender(section?.rows || []).forEach(function(row, index) {
+    settingsRowsForRender(section?.rows || []).forEach(function(row) {
       var tr = document.createElement('tr');
       tr.dataset.settingsRowLabel = row?.label || '';
       applySettingsVisibleWhenDataset(tr, row);
       var renderFullWidth = options?.fullWidthRows === true || row?.input === 'settings-field-grid' || ['plan-usage', 'performance-observability', 'admin-session-review', 'admin-audit-review'].includes(row?.input);
       if (renderFullWidth) tr.classList.add('admin-settings__row--full');
-      var th = document.createElement('th');
-      th.scope = 'row';
-      th.append(renderSettingsLabel(row, section?.title, index));
       var td = document.createElement('td');
       if (renderFullWidth) td.colSpan = 2;
       if (row?.input === 'settings-field-grid') {
         var fieldGrid = document.createElement('div');
         fieldGrid.className = 'admin-settings__field-grid';
         fieldGrid.classList.add('admin-settings__field-grid--count-' + String(row.rows.length));
-        row.rows.forEach(function(childRow, childIndex) {
+        row.rows.forEach(function(childRow) {
           var field = document.createElement('div');
           field.className = 'admin-settings__field-grid-item';
           field.dataset.settingsRowLabel = childRow?.label || '';
           applySettingsVisibleWhenDataset(field, childRow);
-          var label = renderSettingsLabel(childRow, section?.title, String(index) + '-' + String(childIndex));
+          var label = renderSettingsLabel(childRow);
           var controlWrap = document.createElement('div');
-          appendSettingsControl(controlWrap, childRow, section, String(index) + '-' + String(childIndex));
+          appendSettingsControl(controlWrap, childRow, section, label.dataset.adminHelpId);
           field.append(label, controlWrap);
           fieldGrid.append(field);
         });
         td.append(fieldGrid);
       } else if (renderFullWidth && shouldHideFieldLabel(row)) {
-        appendSettingsControl(td, row, section, index);
-      } else if (renderFullWidth) {
-        var fieldStack = document.createElement('div');
-        fieldStack.className = 'admin-settings__field-stack';
-        var topLabel = renderSettingsLabel(row, section?.title, index);
-        var topControlWrap = document.createElement('div');
-        appendSettingsControl(topControlWrap, row, section, index);
-        fieldStack.append(topLabel, topControlWrap);
-        td.append(fieldStack);
+        appendSettingsControl(td, row, section);
       } else {
-        appendSettingsControl(td, row, section, index);
+        var rowLabel = renderSettingsLabel(row);
+        if (renderFullWidth) {
+          var fieldStack = document.createElement('div');
+          fieldStack.className = 'admin-settings__field-stack';
+          var topControlWrap = document.createElement('div');
+          appendSettingsControl(topControlWrap, row, section, rowLabel.dataset.adminHelpId);
+          fieldStack.append(rowLabel, topControlWrap);
+          td.append(fieldStack);
+        } else {
+          var th = document.createElement('th');
+          th.scope = 'row';
+          th.append(rowLabel);
+          tr.append(th);
+          appendSettingsControl(td, row, section, rowLabel.dataset.adminHelpId);
+        }
       }
-      if (renderFullWidth) {
-        tr.append(td);
-      } else {
-        tr.append(th, td);
-      }
+      tr.append(td);
       tbody.append(tr);
     });
     table.append(caption, tbody);
@@ -1925,76 +1925,11 @@
     return group;
   }
 
-  function safeHelpId(prefix, label, index) {
-    return String(prefix || 'admin-setting-help') + '-' + String(label || index || 'field')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-  }
-
-  function settingsHelpId(row, sectionTitle, index) {
-    if (!String(row?.help || '').trim()) return '';
-    return safeHelpId('admin-setting-help', String(sectionTitle || 'settings') + '-' + String(row?.path || row?.label || index));
-  }
-
-  function appendBreakableTooltipText(node, text) {
-    var buffer = '';
-    String(text || '').split('').forEach(function(character) {
-      buffer += character;
-      if (character === '/') {
-        node.append(document.createTextNode(buffer), document.createElement('wbr'));
-        buffer = '';
-      }
+  function createHelpControl(label, text, options) {
+    return createFieldHelp({
+      label: t('settings_help_label', 'About') + ' ' + (label || 'setting'),
+      text, className: options?.className
     });
-    if (buffer) node.append(document.createTextNode(buffer));
-  }
-
-  function createHelpControl(label, helpText, idBase, options) {
-    var text = String(helpText || '').trim();
-    if (!text) return null;
-    var helpId = safeHelpId('admin-setting-help', idBase || label, collectionFieldIdCounter);
-    var help = document.createElement('span');
-    help.className = 'admin-settings__help';
-    if (options?.className) {
-      String(options.className).split(/\s+/).filter(Boolean).forEach(function(className) {
-        help.classList.add(className);
-      });
-    }
-    help.dataset.adminHelpId = helpId;
-    var button = document.createElement('button');
-    button.className = 'admin-settings__help-button';
-    button.type = 'button';
-    button.setAttribute('aria-label', t('settings_help_label', 'About') + ' ' + (label || 'setting'));
-    button.setAttribute('aria-describedby', helpId);
-    button.append(createIcon('info'));
-    var tooltip = document.createElement('span');
-    tooltip.className = 'admin-settings__help-tooltip';
-    tooltip.id = helpId;
-    tooltip.setAttribute('role', 'tooltip');
-    appendBreakableTooltipText(tooltip, text);
-    help.append(button, tooltip);
-    return help;
-  }
-
-  function appendDescribedBy(element, describedById) {
-    if (!(element instanceof HTMLElement) || !describedById) return;
-    var ids = new Set(String(element.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
-    ids.add(describedById);
-    element.setAttribute('aria-describedby', Array.from(ids).join(' '));
-  }
-
-  function describeCompositeControl(control, describedById, label) {
-    if (!(control instanceof HTMLElement) || !describedById) return;
-    appendDescribedBy(control, describedById);
-    control.querySelectorAll('input, select, textarea, [role="textbox"]').forEach(function(child) {
-      appendDescribedBy(child, describedById);
-    });
-    if (control.tagName === 'DIV' && label && !control.getAttribute('role')) {
-      control.setAttribute('role', 'group');
-    }
-    if (!control.getAttribute('aria-label') && !control.getAttribute('aria-labelledby') && label && ['DIV', 'FIELDSET'].includes(control.tagName)) {
-      control.setAttribute('aria-label', label);
-    }
   }
 
   function appendRequiredMarker(label) {
@@ -2008,7 +1943,7 @@
     label.append(marker, sr);
   }
 
-  function createProductLabelRow(labelText, helpText, idBase, options) {
+  function createProductLabelRow(labelText, helpText, options) {
     var row = document.createElement('span');
     row.className = 'admin-settings__product-label';
     if (options?.className) row.classList.add(options.className);
@@ -2018,7 +1953,7 @@
     label.append(document.createTextNode(labelText));
     if (options?.required) appendRequiredMarker(label);
     row.append(label);
-    var help = createHelpControl(labelText, helpText || '', idBase, {
+    var help = createHelpControl(labelText, helpText || '', {
       className: options?.helpClassName || ''
     });
     if (help) row.append(help);
@@ -2074,7 +2009,7 @@
       input.classList.add('admin-settings__input--readonly');
     }
     var helpText = options?.help || (typeof config.helpFor === 'function' ? config.helpFor(key) : '');
-    var labelRow = createProductLabelRow(labelText, helpText, input.id, {
+    var labelRow = createProductLabelRow(labelText, helpText, {
       htmlFor: input.id,
       required: options?.required
     });
@@ -2083,14 +2018,14 @@
     return wrap;
   }
 
-  function renderSettingsLabel(row, sectionTitle, index) {
+  function renderSettingsLabel(row) {
     var wrap = document.createElement('span');
     wrap.className = 'admin-settings__label';
     var text = document.createElement('span');
     text.textContent = row?.label || '';
     wrap.append(text);
 
-    var help = createHelpControl(row?.label || '', row?.help || '', String(sectionTitle || 'settings') + '-' + String(row?.path || row?.label || index));
+    var help = createHelpControl(row?.label || '', row?.help || '');
     if (help) {
       wrap.dataset.adminHelpId = help.dataset.adminHelpId || '';
       wrap.append(help);
@@ -3133,7 +3068,7 @@
         uploadDataset: { campaignItemImageUpload: 'true' }
       });
       var labelText = t('campaign_item_image_label', 'Image');
-      image.prepend(createProductLabelRow(labelText, collectionFieldHelp('image'), 'campaign-item-image-' + collectionFieldIdCounter++, {
+      image.prepend(createProductLabelRow(labelText, collectionFieldHelp('image'), {
         className: 'admin-settings__product-image-label'
       }).row);
       return image;
@@ -3145,7 +3080,7 @@
       var wrap = document.createElement('div');
       wrap.className = 'admin-settings__product-field';
       var labelId = 'tier-id-label-' + collectionFieldIdCounter++;
-      var labelInfo = createProductLabelRow(collectionFieldLabel('id', 'ID'), collectionFieldHelp('id'), labelId, { labelId });
+      var labelInfo = createProductLabelRow(collectionFieldLabel('id', 'ID'), collectionFieldHelp('id'), { labelId });
       var output = document.createElement('output');
       output.className = 'admin-settings__derived-value admin-settings__collection-derived-id';
       output.dataset.collectionDerivedId = 'true';
@@ -3182,7 +3117,7 @@
       if (options?.wide !== false) wrap.classList.add('admin-settings__product-field--wide');
       if (options?.alignWithMedia) wrap.classList.add('admin-settings__product-field--media-paired');
       var fieldId = 'admin-collection-rich-inline-' + String(collectionFieldIdCounter++);
-      var labelInfo = createProductLabelRow(labelText, helpText || '', fieldId, {
+      var labelInfo = createProductLabelRow(labelText, helpText || '', {
         labelId: fieldId + '-label'
       });
       var control = createInlineRichTextInput({ label: labelText, value, rawValue: value });
@@ -3321,7 +3256,7 @@
       var headingText = document.createElement('span');
       headingText.textContent = collectionFieldLabel('options', 'Options');
       heading.append(headingText);
-      var help = createHelpControl(collectionFieldLabel('options', 'Options'), collectionFieldHelp('optionsJson'), 'decision-options-' + collectionFieldIdCounter++);
+      var help = createHelpControl(collectionFieldLabel('options', 'Options'), collectionFieldHelp('optionsJson'));
       if (help) heading.append(help);
       var hidden = hiddenCollectionField('optionsJson', JSON.stringify(normalizeDecisionOptions(item.options)));
       var editor = document.createElement('div');
@@ -3421,7 +3356,7 @@
       var wrap = document.createElement('div');
       wrap.className = 'admin-settings__product-field';
       var labelId = 'decision-status-label-' + collectionFieldIdCounter++;
-      var labelInfo = createProductLabelRow(collectionFieldLabel('status', 'Status'), collectionFieldHelp('status'), labelId, { labelId });
+      var labelInfo = createProductLabelRow(collectionFieldLabel('status', 'Status'), collectionFieldHelp('status'), { labelId });
       var status = decisionStatusFromDeadline(item.deadline || '');
       var output = document.createElement('output');
       output.className = 'admin-settings__derived-value';
@@ -3508,7 +3443,7 @@
         var contentLabelText = document.createElement('span');
         contentLabelText.textContent = t('content_blocks_label', 'Content blocks');
         contentLabel.append(contentLabelText);
-        var contentHelp = createHelpControl(t('content_blocks_label', 'Content blocks'), collectionFieldHelp('content'), 'diary-content-' + collectionFieldIdCounter++);
+        var contentHelp = createHelpControl(t('content_blocks_label', 'Content blocks'), collectionFieldHelp('content'));
         if (contentHelp) contentLabel.append(contentHelp);
         var diaryEditor = document.createElement('div');
         diaryEditor.className = 'admin-content__blocks long-content admin-settings__diary-editor';
@@ -3698,7 +3633,7 @@
       var wrap = document.createElement('div');
       wrap.className = 'admin-settings__product-field admin-settings__user-campaigns admin-settings__product-field--wide';
       var legendId = 'admin-user-campaigns-' + String(collectionFieldIdCounter++);
-      var labelRow = createProductLabelRow(t('admin_user_campaigns', 'Campaigns'), adminUserHelp('campaigns'), legendId, {
+      var labelRow = createProductLabelRow(t('admin_user_campaigns', 'Campaigns'), adminUserHelp('campaigns'), {
         labelId: legendId,
         required: true
       });
@@ -3955,7 +3890,7 @@
         uploadDataset: { addOnProductImageUpload: 'true' }
       });
       var labelText = t('add_on_image_label', 'Image');
-      image.prepend(createProductLabelRow(labelText, addOnProductHelp('image_url'), 'add-on-product-image-' + collectionFieldIdCounter++, {
+      image.prepend(createProductLabelRow(labelText, addOnProductHelp('image_url'), {
         className: 'admin-settings__product-image-label'
       }).row);
       return image;
@@ -3975,7 +3910,7 @@
       var wrap = document.createElement('div');
       wrap.className = 'admin-settings__product-field';
       var labelId = 'add-on-product-id-label-' + collectionFieldIdCounter++;
-      var labelInfo = createProductLabelRow(addOnFieldLabel('id', 'ID'), addOnProductHelp('id'), labelId, { labelId });
+      var labelInfo = createProductLabelRow(addOnFieldLabel('id', 'ID'), addOnProductHelp('id'), { labelId });
       var output = document.createElement('output');
       output.className = 'admin-settings__derived-value admin-settings__add-on-derived-id';
       output.dataset.addOnProductDerivedId = 'true';
@@ -4024,7 +3959,7 @@
       var wrap = document.createElement('div');
       wrap.className = 'admin-settings__variant-field';
       var labelId = 'add-on-variant-id-label-' + collectionFieldIdCounter++;
-      var labelInfo = createProductLabelRow(addOnFieldLabel('id', 'ID'), addOnProductHelp('variant_id'), labelId, { labelId });
+      var labelInfo = createProductLabelRow(addOnFieldLabel('id', 'ID'), addOnProductHelp('variant_id'), { labelId });
       var output = document.createElement('output');
       output.className = 'admin-settings__derived-value admin-settings__add-on-derived-id';
       output.dataset.addOnVariantDerivedId = 'true';
@@ -4096,7 +4031,7 @@
       var headingText = document.createElement('h4');
       headingText.textContent = t('variants', 'Variants');
       heading.append(headingText);
-      var help = createHelpControl(t('variants', 'Variants'), addOnProductHelp('variants'), 'add-on-variants-' + collectionFieldIdCounter++);
+      var help = createHelpControl(t('variants', 'Variants'), addOnProductHelp('variants'));
       if (help) heading.append(help);
       var rows = document.createElement('div');
       rows.className = 'admin-settings__variant-list';
@@ -4389,7 +4324,7 @@
     var field = document.createElement('div');
     field.className = 'admin-blast__field';
     if (options?.className) field.classList.add(options.className);
-    var labelInfo = createProductLabelRow(options.label, options.help, options.id, {
+    var labelInfo = createProductLabelRow(options.label, options.help, {
       htmlFor: options.control?.id,
       required: Boolean(options.required)
     });
@@ -4406,7 +4341,6 @@
     var labelInfo = createProductLabelRow(
       t('marketing_announcement_content_label', 'Announcement content'),
       t('marketing_announcement_content_help', 'Use the rich content editor for email-ready text, headings, quotes, links, images, and YouTube/Vimeo video embeds.'),
-      baseId + '-content',
       { labelId, required: true }
     );
     labelInfo.row.classList.add('admin-settings__label');
@@ -6225,7 +6159,6 @@
     var labelInfo = createProductLabelRow(
       t('abandoned_suppression_label', 'Reminder suppression'),
       t('abandoned_suppression_help', 'Add one or more supporter email addresses. Suppress stops abandoned-checkout reminders for these supporters on this campaign only; clear removes that campaign-specific suppression.'),
-      'admin-abandoned-suppression-' + String(collectionFieldIdCounter),
       { htmlFor: emailId }
     );
     labelInfo.row.classList.add('admin-card-heading');
@@ -6275,8 +6208,7 @@
     var rows = Array.isArray(outcomes) ? outcomes : [];
     var labelInfo = createProductLabelRow(
       t('abandoned_recent_outcomes_title', 'Recent reminder outcomes'),
-      t('abandoned_recent_outcomes_help', 'Shows recent abandoned-checkout reminder suppression activity for this campaign. Clear removes an active admin suppression without adding another outcome row.'),
-      'admin-abandoned-recent-outcomes-' + String(collectionFieldIdCounter++)
+      t('abandoned_recent_outcomes_help', 'Shows recent abandoned-checkout reminder suppression activity for this campaign. Clear removes an active admin suppression without adding another outcome row.')
     );
     labelInfo.row.classList.add('admin-card-heading');
     container.append(labelInfo.row);
@@ -6753,7 +6685,7 @@
   function analyticsMetricCard(label, value, helpText, key) {
     var card = statCard('admin-analytics__card', label, value);
     var labelNode = card.querySelector('.admin-analytics__card-label');
-    var help = createHelpControl(label, helpText, 'analytics-' + (key || label));
+    var help = createHelpControl(label, helpText);
     if (labelNode && help) labelNode.append(help);
     return card;
   }
@@ -7625,7 +7557,7 @@
     if (tagName === 'textarea') control.rows = options?.rows || 3;
     if (options?.placeholder) control.placeholder = options.placeholder;
     if (options?.disabled) control.disabled = true;
-    var labelInfo = createProductLabelRow(labelText, options?.help || '', controlId, { htmlFor: controlId });
+    var labelInfo = createProductLabelRow(labelText, options?.help || '', { htmlFor: controlId });
     if (labelInfo.helpId) appendDescribedBy(control, labelInfo.helpId);
     wrap.append(labelInfo.row, control);
     return wrap;
@@ -7644,7 +7576,7 @@
     control.dataset.contentIndex = String(index);
     control.dataset.contentField = field;
     if (options?.imageIndex !== undefined) control.dataset.contentImageIndex = String(options.imageIndex);
-    var labelInfo = createProductLabelRow(labelText, options?.help || '', controlId, { htmlFor: controlId });
+    var labelInfo = createProductLabelRow(labelText, options?.help || '', { htmlFor: controlId });
     if (labelInfo.helpId) appendDescribedBy(control, labelInfo.helpId);
     wrap.append(labelInfo.row, control);
     return wrap;
@@ -7731,8 +7663,7 @@
     var labelInfo = createProductLabelRow(
       options?.label || t('content_existing_media_label', 'Existing media'),
       options?.help || t('content_existing_media_help', 'Choose an already uploaded campaign file. Super admins can also choose shared/default site media; campaign users see only this campaign\'s files. Use Source URL only to repair an existing /assets/... path.'),
-      'content-existing-image-' + String(index) + '-' + String(++collectionFieldIdCounter),
-      { labelId: 'content-existing-image-label-' + String(collectionFieldIdCounter) }
+      { labelId: 'content-existing-image-label-' + String(++collectionFieldIdCounter) }
     );
     describeCompositeControl(button, labelInfo.helpId, options?.label || t('content_existing_media_label', 'Existing media'));
     wrap.append(labelInfo.row, button);
@@ -8069,7 +8000,7 @@
     if (tagName === 'textarea') control.rows = options?.rows || 3;
     if (options?.placeholder) control.placeholder = options.placeholder;
     if (options?.disabled) control.disabled = true;
-    var labelInfo = createProductLabelRow(labelText, options?.help || '', controlId, { htmlFor: controlId });
+    var labelInfo = createProductLabelRow(labelText, options?.help || '', { htmlFor: controlId });
     if (labelInfo.helpId) appendDescribedBy(control, labelInfo.helpId);
     wrap.append(labelInfo.row, control);
     return wrap;
@@ -8082,7 +8013,6 @@
     var labelInfo = createProductLabelRow(
       t('content_field_hover_caption', 'Hover caption'),
       t('content_field_hover_caption_help', 'Optional caption shown over this gallery image. Supports bold, italic, and underline.'),
-      labelId,
       { labelId: labelId + '-label' }
     );
     var control = createInlineRichTextInput({
@@ -9717,7 +9647,7 @@
       control.id = 'admin-action-dialog-field-' + String(++collectionFieldIdCounter);
     }
     var controlId = control instanceof HTMLElement ? control.id : 'admin-action-dialog-field-' + String(++collectionFieldIdCounter);
-    var labelInfo = createProductLabelRow(labelText, options?.help || '', controlId, {
+    var labelInfo = createProductLabelRow(labelText, options?.help || '', {
       htmlFor: controlId,
       helpClassName: 'admin-settings__help--edge-start',
       required: options?.required
@@ -9732,7 +9662,7 @@
     var field = document.createElement('div');
     field.className = 'admin-action-dialog__field';
     var labelId = 'admin-action-dialog-label-' + String(++collectionFieldIdCounter);
-    var labelInfo = createProductLabelRow(labelText, options?.help || '', labelId, {
+    var labelInfo = createProductLabelRow(labelText, options?.help || '', {
       helpClassName: 'admin-settings__help--edge-start',
       labelId: labelId
     });

@@ -312,7 +312,6 @@
   max-width: min(18rem, 72vw);
   opacity: 0;
   padding: 9px 11px;
-  pointer-events: none;
   position: absolute;
   text-transform: none;
   top: calc(100% + 8px);
@@ -323,8 +322,10 @@
   z-index: 5;
 }
 
-.admin-settings__help:hover .admin-settings__help-tooltip,
-.admin-settings__help:focus-within .admin-settings__help-tooltip {
+.admin-settings__help:not(.is-dismissed):hover .admin-settings__help-tooltip,
+.admin-settings__help:not(.is-dismissed):focus-within .admin-settings__help-tooltip,
+.admin-settings__help-tooltip.is-visible {
+  pointer-events: auto;
   display: block;
   opacity: 1;
 }
