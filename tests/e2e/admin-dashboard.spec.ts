@@ -3471,7 +3471,7 @@ test.describe('Admin Dashboard', () => {
     await expect(save).toBeDisabled();
     await selectAdminSection(page, 'Marketing');
     const suppression = page.locator('input[name="abandonedCheckoutEmail"]');
-    await expect(suppression).toHaveAttribute('aria-describedby', /admin-abandoned-suppression/);
+    await expect(suppression).toHaveAccessibleDescription(/Suppress stops abandoned-checkout reminders/);
     await suppression.fill('first@example.com');
     await suppression.press('Enter');
     expect(calls.abandonedSuppression).toHaveLength(0);
