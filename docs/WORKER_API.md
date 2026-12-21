@@ -164,7 +164,8 @@ If the token is valid but its pledge record no longer exists, this route returns
 
 **Flag logic:**
 - `canModify` / `canCancel`: `true` only if `pledgeStatus === 'active'` AND `!charged` AND deadline not passed
-- `canUpdatePaymentMethod`: `true` if `!charged` (allowed even after deadline for failed payment recovery)
+- `canUpdatePaymentMethod` is true for uncharged pledges unless canceled or on a payment recovery hold. Eligible card updates remain available after the deadline.
+- `canPay` appears only as `true` for an eligible [corrected pledge](PAYMENT_PROCESSOR.md#recovering-one-of-two-failed-pledges) when on-site Checkout is enabled. The Worker rechecks eligibility at `POST /pledge/recovery/start`.
 - `deadlinePassed`: `true` if campaign deadline has passed in the platform timezone
 
 ### POST /pledge/cancel

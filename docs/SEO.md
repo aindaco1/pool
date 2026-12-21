@@ -84,6 +84,7 @@ Campaign page share links keep the same separation of concerns:
 - Open Graph and Twitter metadata control crawler previews and share-card images.
 - Platform share URLs include richer, state-aware intent text only where the destination supports message text.
 - Share URLs preserve only safe UTM/referral query params and do not add image URLs or private state to the shared URL.
+- The Instagram button prepares a Story (9:16) or Post (4:5) using campaign artwork. Supporters can download the image, share it on supported devices and copy the campaign link separately.
 
 ## Indexing Contract
 

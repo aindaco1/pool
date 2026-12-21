@@ -2,8 +2,8 @@
 
 **Dust Wave's open-source crowdfunding platform** — [pool.dustwave.xyz](https://pool.dustwave.xyz)
 
-The current release is **v1.3.0**. See the [Changelog](CHANGELOG.md) for release
-history and [release evidence](docs/release-evidence/) for validation records.
+The current release is **[v1.3.1](https://github.com/aindaco1/pool/releases/tag/v1.3.1)**. See the [Changelog](CHANGELOG.md) for release
+history and [release evidence](docs/release-evidence/v1.3.1.md) for validation records.
 Prospective work belongs in the [Roadmap](docs/ROADMAP.md).
 
 The Pool combines a static Jekyll site, a first-party browser cart, and a
