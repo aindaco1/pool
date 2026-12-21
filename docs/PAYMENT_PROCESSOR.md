@@ -345,7 +345,7 @@ POST /pledge/payment-method/start
 
 The Worker creates another setup-mode Stripe Checkout Session. In custom mode, the Manage Pledge modal mounts Stripe's secure payment UI on-site. The webhook then updates the stored pledge's customer/payment method IDs.
 
-If the pledge was in `payment_failed` state and the campaign is funded after deadline, the Worker attempts an immediate off-session retry after the new payment method is saved.
+For an eligible `payment_failed` pledge on a funded campaign after the deadline, the Worker attempts an immediate off-session retry after the new payment method is saved. [Corrected pairs](#recovering-one-of-two-failed-pledges) block card updates and automatic retries.
 
 ## Settlement
 

@@ -2,7 +2,22 @@
 
 ## Unreleased
 
-- Campaigns now use Site Shell for six responsive share links. Both placements retain localized campaign copy, SMS, email subjects, referral codes and UTM attribution.
+## 1.3.1 — 2026-12-21
+
+### Pledges and payment recovery
+
+- Checkout and the return page check the same pledge while confirmation is pending. After 20 seconds they explain the delay. When automatic checks stop, **Check pledge status** lets supporters try again without resubmitting.
+- Once the Worker confirms a pledge, the cart removes only the submitted quantities. Items added during checkout stay in the cart, including across open tabs and when returning with Back.
+- Super admins can withdraw a verified unpaid duplicate when the original was paid. If both pledges failed together, **Resolve two failed pledges** keeps the original amount and tip, cancels the duplicate and pauses automatic retries. Ambiguous payments require reconciliation.
+- A super admin can request one payment email for the corrected pair. The supporter reviews and confirms the balance on **Manage Pledge**. The Worker checks for competing checkouts and waits for verified payment before recording settlement.
+
+### Campaigns and dashboard
+
+- Campaign pages offer six responsive share links and Instagram artwork in Story and Post formats. The links preserve the campaign language, referral code and UTM parameters. Social previews use the dimensions and file type of local images.
+- The English and Spanish About pages explain how campaigns reveal stretch goals and how pledge changes affect reached goals.
+- Dashboard tables pair matching counts with saved row preferences and **Load more**. This is the first tag to include the table update described in the revised 1.3.0 notes.
+- Dashboard field help works with keyboard, pointer and touch. Report, reminder suppression and preview invitation fields accept pasted lists of email addresses.
+- The Pool pins Dust Wave Platform 0.78.0 (`55a2d2b`) and reuses its Admin Shell and Site Shell controls and shared verification helpers.
 
 ## 1.3.0 — 2026-12-05
 

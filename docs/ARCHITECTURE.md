@@ -26,9 +26,10 @@ of creating a second content catalog in KV. Save writes a working copy; Publish 
 
 Pool pins Dust Wave Platform and Dust Wave Jekyll Template by commit.
 The [Platform pin test](../tests/unit/platform-pin.test.ts) lists the exact
-package versions. Admin Shell supplies the block composer, table row controls
-and multi-item email fields. Site Shell provides checkout utilities, Tax Core
-provides postal and local rate data, and Design Core provides mobile input sizing.
+package versions. Admin Shell supplies the block composer, table row controls,
+field help and multi-item email fields. Site Shell provides campaign sharing
+and checkout utilities. Tax Core provides postal and local rate data, and
+Design Core provides mobile input sizing.
 Platform supplies characterized Worker, admin, browser, design, build, release,
 shipping, tax, inventory, media, test, and local product-video mechanics.
 Jekyll Template supplies manifest-bound source-upgrade files whose runtime
@@ -53,8 +54,8 @@ rules; it must not display an ended campaign as live.
 2. `/checkout-intent/start` resolves canonical prices, tax, shipping, campaign state, and limited-tier reservations, then creates a setup-mode Stripe session.
 3. The on-site payment sidecar saves a card. A hosted fallback remains available when required by the checkout configuration.
 4. Webhook persistence and bounded browser recovery share a per-order completion coordinator and the verified quote to create one pledge per campaign. The browser waits for persistence before showing success and invalidates cached campaign totals afterward.
-5. Order-scoped magic links let supporters manage active pledges. Deadline-passed pledges become read-only apart from eligible card updates.
-6. After a funded campaign's deadline, Worker scheduling dispatches campaign-scoped settlement and records charge outcomes. Failed-payment recovery uses the existing payment-method update flow.
+5. Order-scoped magic links let supporters manage active pledges. The deadline locks edits and cancellations.
+6. After a funded campaign's deadline, the Worker schedules settlement and records charge outcomes. Supporters can update a card for eligible failures. [Corrected duplicate pledges](PAYMENT_PROCESSOR.md#recovering-one-of-two-failed-pledges) stay on hold for explicit payment of the retained balance.
 
 ### Money and Inventory
 
@@ -134,7 +135,8 @@ Magic link landing page for pledge management:
 | `active` | Full edit controls (tier selection, support items, cancel button) |
 | `active` + deadline passed | Locked badge + locked notice, read-only pledge controls, "Update Card" only |
 | `charged` | Muted card, "✓ Successfully charged on {date}" notice |
-| `payment_failed` | Warning notice with "Update Payment Method" button |
+| `payment_failed` with card updates enabled | Warning with **Update Payment Method** |
+| `payment_failed` on a recovery hold | **Pay** with the amount due when `canPay` is true, otherwise a notice directing the supporter to the private payment link |
 | `cancelled` | "This pledge has been cancelled" notice |
 
 **Shipping in modify flow:** When a supporter changes tiers or physical support items, the manage page dynamically recalculates shipping. Physical selections can use USPS-backed live quotes, configured fallback rates, free-shipping overrides, and limited domestic signature-option upgrades. The confirmation modal shows the updated shipping and total before the user confirms.
