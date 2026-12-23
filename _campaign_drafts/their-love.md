@@ -273,7 +273,7 @@ diary:
     content:
       - type: "image"
         align: "center"
-        src: "/assets/images/campaigns/their-love/content-img-0988-20260529-034044.gif"
+        src: "/assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245.png"
         alt: "celebration"
       - type: "text"
         body: |
@@ -282,5 +282,5 @@ preview_enabled: true
 preview_reviewer_emails: []
 preview_updated_at: "2026-06-14T21:45:55.606Z"
 _pool_draft_base_hash: "c4f7c770df76b6d80b82244bd8bfbe2c467a9a594460455a6253e41969c7a55c"
-_pool_draft_saved_at: "2026-12-23T16:53:41.257Z"
+_pool_draft_saved_at: "2026-12-23T17:21:52.159Z"
 ---
