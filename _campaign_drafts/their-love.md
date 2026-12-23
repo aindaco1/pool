@@ -223,6 +223,36 @@ tiers:
       stack_height_in: 18
     late_support: true
 diary:
+  - title: "Merry Christmas and Happy Holidays"
+    id: "merry-christmas-and-happy-holidays"
+    date: "2026-12-23T09:24-06:00"
+    phase: "post-production"
+    content:
+      - type: "image"
+        src: "/assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976.jpg"
+        alt: ""
+        caption: "BTS: Surprise Their Love is officially a Christmas movie!"
+      - type: "text"
+        body: |
+          Hello everyone! Firstly, from the Their Love team, we want to wish you all the happiest of Holidays and a wonderful New Year. Firstly, some exciting news: Their Love is fully finished and has been shipped off to try its luck at the Short Shorts Festival in Tokyo and the RainDance Festival in London. More festival submissions are soon to come; this is just the start!
+          
+          Secondly, fulfillment is almost complete and ready to ship. We are tying up some loose ends and putting the final touches on the gifts. We plan to ship everyone's respective tier rewards out by next month.
+          
+          Lastly, in this post, we're including just a few of our favorite stills from the movie. These are just a taste of what you all helped to create, and we are beyond grateful!
+          
+          We hope you all have a lovely holiday season and New Year!
+      - type: "gallery"
+        layout: "carousel"
+        caption_style: "overlay"
+        images:
+          - src: "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62.jpg"
+            alt: ""
+            caption: "Sam"
+          - src: "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b.jpg"
+            alt: ""
+            caption: "Eric"
+          - src: "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213.jpg"
+            alt: ""
   - title: "Almost There"
     id: "almost-there"
     date: "2026-10-29T12:32-06:00"
@@ -252,5 +282,5 @@ preview_enabled: true
 preview_reviewer_emails: []
 preview_updated_at: "2026-06-14T21:45:55.606Z"
 _pool_draft_base_hash: "c4f7c770df76b6d80b82244bd8bfbe2c467a9a594460455a6253e41969c7a55c"
-_pool_draft_saved_at: "2026-10-29T18:38:07.517Z"
+_pool_draft_saved_at: "2026-12-23T16:53:41.257Z"
 ---
