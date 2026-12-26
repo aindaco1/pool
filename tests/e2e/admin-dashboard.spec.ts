@@ -2212,6 +2212,9 @@ test.describe('Admin Dashboard', () => {
     await page.locator('#admin-report-campaign').selectOption('hand-relations');
     await selectAdminSection(page, 'Supporters');
     const campaign = page.locator('#admin-supporter-campaign');
+    await campaign.focus();
+    await expect(campaign).toHaveCSS('background-image', /linear-gradient/);
+    await expect(campaign).toHaveCSS('background-position-x', /14px/);
     await campaign.selectOption('hand-relations');
     await campaign.selectOption('');
     await page.reload();

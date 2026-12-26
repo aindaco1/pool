@@ -109,3 +109,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   resize: vertical;
 }
+
+.admin-dashboard select {
+  @include select-caret;
+}
