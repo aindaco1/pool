@@ -13465,6 +13465,65 @@
       ]
     },
     {
+      "path": "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976.jpg",
+      "publicPath": "/assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976.jpg",
+      "name": "content-christmas-20261223-165325-ef5b6976.jpg",
+      "label": "content christmas 20261223 165325 ef5b6976",
+      "type": "image",
+      "scope": "campaign",
+      "campaignSlug": "their-love",
+      "bytes": 220319,
+      "sha256": "caf62ec20b1e752d5c1498276340b5815e149f1016b856e079f461045e9436c8",
+      "width": 1350,
+      "height": 900,
+      "durationMs": 40,
+      "optimizationStatus": "ready",
+      "expectedDerivatives": [
+        "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-320.webp",
+        "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-480.webp",
+        "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-640.webp",
+        "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-960.webp"
+      ],
+      "missingDerivatives": [],
+      "skippedDerivatives": [],
+      "derivatives": [
+        {
+          "path": "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-320.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-320.webp",
+          "bytes": 24554,
+          "sha256": "c10728ab2bfb32d17e7b1ebb9ac4ee9f1c1221beb6735e45dea15bea9e7db39e",
+          "sourceSha256": "caf62ec20b1e752d5c1498276340b5815e149f1016b856e079f461045e9436c8",
+          "width": 320
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-480.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-480.webp",
+          "bytes": 45028,
+          "sha256": "9dbdba9c5beec2648b8756ecb081b7b193ec2cebb500d5e9e30779f02364d506",
+          "sourceSha256": "caf62ec20b1e752d5c1498276340b5815e149f1016b856e079f461045e9436c8",
+          "width": 480
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-640.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-640.webp",
+          "bytes": 68034,
+          "sha256": "3a0d972db72bebbd35a6dcdec4814ac46706ca7550e2842e09f24b58fa9a75ad",
+          "sourceSha256": "caf62ec20b1e752d5c1498276340b5815e149f1016b856e079f461045e9436c8",
+          "width": 640
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-960.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-christmas-20261223-165325-ef5b6976-960.webp",
+          "bytes": 121478,
+          "sha256": "496e06e1afa924a2589033dfbd595ae769f9bd980eaab2a5d25def93073175c9",
+          "sourceSha256": "caf62ec20b1e752d5c1498276340b5815e149f1016b856e079f461045e9436c8",
+          "width": 960
+        }
+      ],
+      "warnings": [],
+      "references": []
+    },
+    {
       "path": "assets/images/campaigns/their-love/content-img-0988-20260529-034044.gif",
       "publicPath": "/assets/images/campaigns/their-love/content-img-0988-20260529-034044.gif",
       "name": "content-img-0988-20260529-034044.gif",
@@ -13500,6 +13559,268 @@
           "count": 1
         }
       ]
+    },
+    {
+      "path": "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62.jpg",
+      "publicPath": "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62.jpg",
+      "name": "content-img-2582-20261223-165329-8c7cac62.jpg",
+      "label": "content img 2582 20261223 165329 8c7cac62",
+      "type": "image",
+      "scope": "campaign",
+      "campaignSlug": "their-love",
+      "bytes": 182356,
+      "sha256": "91b643190cd49cf7414377b4de1f877e0ce2e4dfac824f0d1838765a303a9e24",
+      "width": 2056,
+      "height": 1179,
+      "durationMs": 40,
+      "optimizationStatus": "ready",
+      "expectedDerivatives": [
+        "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-320.webp",
+        "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-480.webp",
+        "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-640.webp",
+        "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-960.webp",
+        "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-1600.webp"
+      ],
+      "missingDerivatives": [],
+      "skippedDerivatives": [],
+      "derivatives": [
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-320.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-320.webp",
+          "bytes": 4690,
+          "sha256": "15cbdb538e71be5fab86508df4c0ddb8141e96e3996f7cf2961d21f906dcf461",
+          "sourceSha256": "91b643190cd49cf7414377b4de1f877e0ce2e4dfac824f0d1838765a303a9e24",
+          "width": 320
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-480.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-480.webp",
+          "bytes": 7634,
+          "sha256": "340c2bb622888dc316d56210bc347448d53e293dd70178e1299a734cab724b13",
+          "sourceSha256": "91b643190cd49cf7414377b4de1f877e0ce2e4dfac824f0d1838765a303a9e24",
+          "width": 480
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-640.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-640.webp",
+          "bytes": 10622,
+          "sha256": "ef1fd25955e6a1f873d42f569663364c867fee1dff0fa812b71dfcba40a9db4d",
+          "sourceSha256": "91b643190cd49cf7414377b4de1f877e0ce2e4dfac824f0d1838765a303a9e24",
+          "width": 640
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-960.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-960.webp",
+          "bytes": 18182,
+          "sha256": "532c292803d75452cc791555e540622067aa9f41f8915ef8512b7a6b0e2dba71",
+          "sourceSha256": "91b643190cd49cf7414377b4de1f877e0ce2e4dfac824f0d1838765a303a9e24",
+          "width": 960
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-1600.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2582-20261223-165329-8c7cac62-1600.webp",
+          "bytes": 36964,
+          "sha256": "b29431c63aab89fc5d686c39499e433b42063a4d1b9ea591a3fca5117a37428e",
+          "sourceSha256": "91b643190cd49cf7414377b4de1f877e0ce2e4dfac824f0d1838765a303a9e24",
+          "width": 1600
+        }
+      ],
+      "warnings": [],
+      "references": []
+    },
+    {
+      "path": "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213.jpg",
+      "publicPath": "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213.jpg",
+      "name": "content-img-2584-20261223-165337-15ad0213.jpg",
+      "label": "content img 2584 20261223 165337 15ad0213",
+      "type": "image",
+      "scope": "campaign",
+      "campaignSlug": "their-love",
+      "bytes": 167108,
+      "sha256": "007ea8ae587bc019876aa97be7c8b71976791cb89f742602ec237b4c41eb7648",
+      "width": 2104,
+      "height": 1179,
+      "durationMs": 40,
+      "optimizationStatus": "ready",
+      "expectedDerivatives": [
+        "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-320.webp",
+        "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-480.webp",
+        "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-640.webp",
+        "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-960.webp",
+        "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-1600.webp"
+      ],
+      "missingDerivatives": [],
+      "skippedDerivatives": [],
+      "derivatives": [
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-320.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-320.webp",
+          "bytes": 4662,
+          "sha256": "d5ab85ed01a528c857f80b35f720e298ff11559d2683582387cbf706bd004b53",
+          "sourceSha256": "007ea8ae587bc019876aa97be7c8b71976791cb89f742602ec237b4c41eb7648",
+          "width": 320
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-480.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-480.webp",
+          "bytes": 7506,
+          "sha256": "dd05df3de54a5e45bb2c803c530c6c0a387d0e7132806bd62ecfed2389097cb9",
+          "sourceSha256": "007ea8ae587bc019876aa97be7c8b71976791cb89f742602ec237b4c41eb7648",
+          "width": 480
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-640.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-640.webp",
+          "bytes": 10668,
+          "sha256": "4d905485a6c58d11924ecfadb2e46f457cb25e3dea24f7139d49e608703738ad",
+          "sourceSha256": "007ea8ae587bc019876aa97be7c8b71976791cb89f742602ec237b4c41eb7648",
+          "width": 640
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-960.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-960.webp",
+          "bytes": 16794,
+          "sha256": "bd1519a01beb3e4fe7bbc14b6f288f631c4ab7133f5992e694a49c3e2826419c",
+          "sourceSha256": "007ea8ae587bc019876aa97be7c8b71976791cb89f742602ec237b4c41eb7648",
+          "width": 960
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-1600.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2584-20261223-165337-15ad0213-1600.webp",
+          "bytes": 31222,
+          "sha256": "5856b506a2fdfc5e35a160bc0ca98dd1f373bc1bc0f1dfe8974584b6945f6510",
+          "sourceSha256": "007ea8ae587bc019876aa97be7c8b71976791cb89f742602ec237b4c41eb7648",
+          "width": 1600
+        }
+      ],
+      "warnings": [],
+      "references": []
+    },
+    {
+      "path": "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b.jpg",
+      "publicPath": "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b.jpg",
+      "name": "content-img-2871-20261223-165333-d70d5d8b.jpg",
+      "label": "content img 2871 20261223 165333 d70d5d8b",
+      "type": "image",
+      "scope": "campaign",
+      "campaignSlug": "their-love",
+      "bytes": 156950,
+      "sha256": "86906cf6ab41a15dc6e431198950f2938219c37b559601f986daa66b7681f1ff",
+      "width": 2101,
+      "height": 1177,
+      "durationMs": 40,
+      "optimizationStatus": "ready",
+      "expectedDerivatives": [
+        "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-320.webp",
+        "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-480.webp",
+        "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-640.webp",
+        "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-960.webp",
+        "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-1600.webp"
+      ],
+      "missingDerivatives": [],
+      "skippedDerivatives": [],
+      "derivatives": [
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-320.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-320.webp",
+          "bytes": 4302,
+          "sha256": "58943b004b6a88c5277773c4954fcbb083d55544f6a38c82bf5a0d5a17e36255",
+          "sourceSha256": "86906cf6ab41a15dc6e431198950f2938219c37b559601f986daa66b7681f1ff",
+          "width": 320
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-480.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-480.webp",
+          "bytes": 7476,
+          "sha256": "4972647b155e02106a7ca490e29266953b2aafd5990274271cb6423857edb297",
+          "sourceSha256": "86906cf6ab41a15dc6e431198950f2938219c37b559601f986daa66b7681f1ff",
+          "width": 480
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-640.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-640.webp",
+          "bytes": 10710,
+          "sha256": "a91d7ad4db8092b0ae375b7ffdd76ba3a92786561dda18d3f5c5f58eee29a7a9",
+          "sourceSha256": "86906cf6ab41a15dc6e431198950f2938219c37b559601f986daa66b7681f1ff",
+          "width": 640
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-960.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-960.webp",
+          "bytes": 17032,
+          "sha256": "80883cdf482a432e2c4a06f8e38cd03ffab2cd9bee17073c202392b1ade9b6e7",
+          "sourceSha256": "86906cf6ab41a15dc6e431198950f2938219c37b559601f986daa66b7681f1ff",
+          "width": 960
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-1600.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-img-2871-20261223-165333-d70d5d8b-1600.webp",
+          "bytes": 31052,
+          "sha256": "9e8bea8c706d7084ebfc8db08e125f7194b095e33a64efdabeac49c38e1bf43d",
+          "sourceSha256": "86906cf6ab41a15dc6e431198950f2938219c37b559601f986daa66b7681f1ff",
+          "width": 1600
+        }
+      ],
+      "warnings": [],
+      "references": []
+    },
+    {
+      "path": "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245.png",
+      "publicPath": "/assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245.png",
+      "name": "content-insta-pfp-20261223-172147-33dde245.png",
+      "label": "content insta pfp 20261223 172147 33dde245",
+      "type": "image",
+      "scope": "campaign",
+      "campaignSlug": "their-love",
+      "bytes": 1142085,
+      "sha256": "379fb4a9a5f2eabd27677ba70c8b67266171838f078bbd1bfb4fe5fb0c1b79f6",
+      "width": 1080,
+      "height": 1080,
+      "optimizationStatus": "ready",
+      "expectedDerivatives": [
+        "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-320.webp",
+        "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-480.webp",
+        "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-640.webp",
+        "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-960.webp"
+      ],
+      "missingDerivatives": [],
+      "skippedDerivatives": [],
+      "derivatives": [
+        {
+          "path": "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-320.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-320.webp",
+          "bytes": 17848,
+          "sha256": "b741954cdb88ac37329bd2144fbb1e830a651c1406621113be0037213d2ff673",
+          "sourceSha256": "379fb4a9a5f2eabd27677ba70c8b67266171838f078bbd1bfb4fe5fb0c1b79f6",
+          "width": 320
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-480.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-480.webp",
+          "bytes": 35630,
+          "sha256": "7c266a7893d37a6a9eb2c9ad4f0e9f11c965ce4ee90da6ac1022d834d34ba1dd",
+          "sourceSha256": "379fb4a9a5f2eabd27677ba70c8b67266171838f078bbd1bfb4fe5fb0c1b79f6",
+          "width": 480
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-640.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-640.webp",
+          "bytes": 62406,
+          "sha256": "6bd628a7534cd1865faea9915b9b2c70b22f16fab8a6802b7b997f56c3401866",
+          "sourceSha256": "379fb4a9a5f2eabd27677ba70c8b67266171838f078bbd1bfb4fe5fb0c1b79f6",
+          "width": 640
+        },
+        {
+          "path": "assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-960.webp",
+          "publicPath": "/assets/images/campaigns/their-love/content-insta-pfp-20261223-172147-33dde245-960.webp",
+          "bytes": 148264,
+          "sha256": "aacb3e861cf8eb95452269eb492872c5889ef5b387385d67edcd29bbfb19f212",
+          "sourceSha256": "379fb4a9a5f2eabd27677ba70c8b67266171838f078bbd1bfb4fe5fb0c1b79f6",
+          "width": 960
+        }
+      ],
+      "warnings": [],
+      "references": []
     },
     {
       "path": "assets/images/campaigns/their-love/content-title-still-20261029-183802-160b7a46.png",
