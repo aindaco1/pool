@@ -251,8 +251,20 @@ Check:
 
 ## Shared US postal and local-rate data
 
-Platform tax-core 0.4.0 supplies exact ZIP/state consistency, optional city
-suggestions, and a conservative OpenSalesTax ZIP snapshot. Pool's `offline_rules`
+[Platform Tax Core 0.5.0](../shared/dust-wave-platform/packages/tax-core/refresh/README.md)
+builds state editions from revenue agency tables in Arizona, California,
+Florida, Illinois, Missouri and New York and Streamlined Sales Tax files in
+Georgia and Kansas. The Apache-2.0 OpenSalesTax ZIP crosswalk, license and notice
+stay in Platform. New editions use the complete jurisdiction combination for
+each ZIP and supply a combined total or itemized rates. The Worker records
+`state_agency_zip_snapshot`, the version digest and original source timestamp.
+
+Local quotes are estimates. ZIP data cannot establish street-level jurisdiction.
+A quote needs an active edition less than 90 days old. Incomplete matches,
+unsupported destinations and gaps between releases use the existing regional
+estimate. The legacy source cannot gain a new date from another state's update.
+
+Pool's `offline_rules`
 and non-New-Mexico `nm_grt` path try that snapshot before the existing regional
 fallback. New Mexico retains its address provider; flat, paid ZIP.TAX and
 international policies remain Pool-owned.
@@ -273,11 +285,16 @@ addresses receive no new consistency restriction. No customer data is retained
 by this lookup. The reference files are bundled into the Worker and excluded
 from the static site.
 
-Refresh candidates in Platform with its weekly review workflow or
-`node scripts/update-open-us-tax.mjs --output=/absolute/candidate.json` from
-Pool. This wrapper requires an explicit output. Review source provenance,
-coverage and effective dates; test Platform and both consumers before advancing
-their immutable pins. Roll back the consumer adapter and pin together. No feed
-refresh, merge or deployment occurs automatically at checkout.
+Platform checks agency files Mondays at 09:17 UTC and on manual
+dispatch. The read-only job uploads validated changes for review. For a
+local candidate, follow the [Python setup and data review guide](../shared/dust-wave-platform/packages/tax-core/refresh/README.md),
+then run `npm run tax:update -- --output=/absolute/candidate.json`.
+The command leaves the bundled data and submodule pin untouched.
+
+Review dates, coverage and rate changes before releasing Platform. Advance
+each app's exact pin and version expectations, run the tax tests and
+`npm run test:premerge`, then follow its Worker release process.
+Revert the pin and expectations together for rollback. Expired data still
+uses the labeled regional fallback.
 
 Tax estimate metadata (`estimated`, `coverage`, `dataVersion`, and `sourceUpdatedAt`) survives the Worker response and storage sanitizer. Public quote regressions cover both local ZIP references and the state-only fallback.

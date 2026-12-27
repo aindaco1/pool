@@ -9,6 +9,7 @@
   "scripts": {
     "deploy:worker": "npm --prefix worker run deploy",
     "test": "vitest run && ./scripts/test-e2e.sh",
+    "tax:update": "node ./scripts/update-open-us-tax.mjs",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:unit:coverage": "vitest run --coverage",
