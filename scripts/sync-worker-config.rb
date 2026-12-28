@@ -16,7 +16,6 @@ TOP_LEVEL_ORDER = [
   'CANONICAL_WORKER_BASE',
   'CORS_ALLOWED_ORIGIN',
   'APP_MODE',
-  'ADMIN_USERS_JSON',
   'SITE_TITLE',
   'SITE_DESCRIPTION',
   'PLATFORM_NAME',
@@ -277,31 +276,6 @@ def csv_value(value, fallback = nil)
     .join(',')
 end
 
-def admin_users_json(value, fallback = nil)
-  users = Array(value).map do |entry|
-    next unless entry.is_a?(Hash)
-
-    email = entry['email'].to_s.strip.downcase
-    next if email.empty?
-
-    role = entry['role'].to_s.strip == 'super_admin' ? 'super_admin' : 'campaign_user'
-    campaign_source = entry['campaigns'] || entry['campaignSlugs'] || entry['campaign_slugs'] || []
-    campaigns = Array(campaign_source)
-      .flat_map { |item| String(item).split(',') }
-      .map(&:strip)
-      .reject(&:empty?)
-      .uniq
-
-    {
-      name: entry['name'].to_s.strip,
-      email: email,
-      role: role,
-      campaignSlugs: role == 'super_admin' ? [] : campaigns
-    }
-  end.compact
-  users.empty? ? fallback : JSON.generate(users)
-end
-
 def replace_toml_section(content, section_header, body_lines)
   lines = content.lines
   start_index = lines.index { |line| line.strip == section_header }
@@ -386,7 +360,6 @@ def build_mirror_values(config, existing)
     'WORKER_BASE' => platform['worker_url'] || existing['WORKER_BASE'],
     'CORS_ALLOWED_ORIGIN' => platform['site_url'] || config['url'] || existing['CORS_ALLOWED_ORIGIN'],
     'APP_MODE' => existing['APP_MODE'] || 'live',
-    'ADMIN_USERS_JSON' => admin_users_json(admin['users'], existing['ADMIN_USERS_JSON']),
     'ADMIN_TEST_CAMPAIGNS' => csv_value(admin['local_test_campaigns'], existing['ADMIN_TEST_CAMPAIGNS']),
     'SITE_TITLE' => config['title'] || platform['name'] || existing['SITE_TITLE'],
     'SITE_DESCRIPTION' => config['description'] || existing['SITE_DESCRIPTION'],
@@ -463,6 +436,9 @@ def build_mirror_values(config, existing)
 end
 
 base_config = load_yaml(BASE_CONFIG_PATH)
+if base_config.dig('admin', 'users')
+  abort 'Remove admin.users from _config.yml. Manage users in KV and use the ADMIN_BOOTSTRAP_EMAILS Worker secret for recovery.'
+end
 local_config = load_yaml(LOCAL_CONFIG_PATH)
 dev_config = deep_merge(base_config, local_config)
 

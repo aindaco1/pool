@@ -19,7 +19,7 @@ The dashboard is available at:
 - `/admin/`
 - `/es/admin/`
 
-Admins sign in with an email magic link. Deployed Workers email the link through Resend and do not return it in the browser response. Local development can expose the link only when the site/Worker base is localhost or when `ADMIN_EXPOSE_LOGIN_LINK=true` is set explicitly; when exposed, the sign-in status presents a localized **Open admin** link instead of printing the tokenized URL as text. Local development grants bootstrap super-admin access through `ADMIN_BOOTSTRAP_EMAILS` in ignored `worker/.dev.vars`; production seed/recovery users come from `_config.yml` `admin.users` or deployed `ADMIN_USERS_JSON`.
+Admins sign in with an email magic link. Deployed Workers email the link through Resend and do not return it in the browser response. Local development can expose the link only when the site/Worker base is localhost or when `ADMIN_EXPOSE_LOGIN_LINK=true` is set explicitly; when exposed, the sign-in status presents a localized **Open admin** link instead of printing the tokenized URL as text. Local development grants bootstrap super-admin access through `ADMIN_BOOTSTRAP_EMAILS` in ignored `worker/.dev.vars`; production uses a [private recovery secret](SECURITY.md#private-admin-recovery).
 
 Admin sign-in can require Cloudflare Turnstile. Configure the public widget key in `_config.yml` as `admin.turnstile_site_key`, and store the matching `TURNSTILE_SECRET_KEY` as a Worker secret. When the secret is configured, `POST /admin/auth/start` verifies the challenge token before rate-limit writes, login-nonce writes, or magic-link email delivery. `ADMIN_TURNSTILE_BYPASS=true` is available only for local/test automation and must not be enabled on deployed Workers.
 
@@ -28,7 +28,7 @@ Admin users have two roles:
 - **Super admin**: can manage platform settings, platform add-ons, all campaigns, analytics, reports, supporters, marketing tools, and admin users.
 - **Campaign user**: can manage only the campaigns assigned to that user. Campaign users do not see the top-level Settings or Add-ons tabs.
 
-Admin user edits made in **Settings -> Users** save directly to Worker KV at `admin-users:v1`. They do not publish to GitHub and do not trigger a site deploy. `_config.yml` and `ADMIN_USERS_JSON` remain seed/recovery sources.
+Admin user edits made in **Settings -> Users** save directly to Worker KV at `admin-users:v1`. They do not publish to GitHub and do not trigger a site deploy. The saved directory takes precedence over recovery settings.
 
 Super-admin operator APIs also provide session and audit review:
 
@@ -826,7 +826,7 @@ Check:
 
 - the Worker is running
 - `CORS_ALLOWED_ORIGIN` matches the site origin
-- the email is present in `_config.yml` `admin.users`, `ADMIN_USERS_JSON`, `ADMIN_BOOTSTRAP_EMAILS`, or the KV-backed users list
+- the email appears in the active KV directory or, when no directory exists, in the active [private fallback](SECURITY.md#private-admin-recovery)
 - local secrets exist in `worker/.dev.vars`
 - if Turnstile is enabled, `_config.yml` has `admin.turnstile_site_key` and the Worker has `TURNSTILE_SECRET_KEY`
 - if launch reminder Turnstile is enabled, `_config.yml` has `launch_reminders.turnstile_site_key` and the Worker has `TURNSTILE_SECRET_KEY` or `LAUNCH_REMINDER_TURNSTILE_SECRET_KEY`

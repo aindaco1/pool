@@ -40,8 +40,7 @@ email, or dashboard editing behavior.
   access-loss teardown without new tabs, script errors, or CSP violations.
 - Real Tubers YouTube playback observed inside the local built shell with a
   synthetic campaign wrapper. Video and changing captions remained visible in
-  the original media area. Screenshot retained outside the checkout at
-  `/Users/aindaco1/.Trash/pool-preview-inline-20261005/local-playback.jpg`.
+  the original media area. The screenshot was retained outside the checkout.
 
 ## Release dependencies
 

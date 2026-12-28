@@ -342,8 +342,7 @@ describe('admin dashboard foundation', () => {
     const esI18n = readRepoFile('_data', 'i18n', 'es.yml');
 
     expect(config).toContain('admin:');
-    expect(config).toContain('users:');
-    expect(config).toContain('email: alonso@dustwave.xyz');
+    expect(config).not.toMatch(/^  users:/m);
     expect(config).toContain('production_site_url: "https://pool.dustwave.xyz"');
     expect(config).toContain('production_worker_url: "https://pledge.dustwave.xyz"');
     expect(config).toContain('admin_production_site_url: "https://pool.dustwave.xyz"');
@@ -6893,7 +6892,7 @@ long_content:
       body: JSON.stringify({
         intent: 'publish_preview',
         campaignSlug: 'hand-relations',
-        reviewerEmails: 'alonso@hey.com',
+        reviewerEmails: 'casey@example.test',
         baseRevision: 'old-preview-sha',
         preferredLang: 'en'
       })

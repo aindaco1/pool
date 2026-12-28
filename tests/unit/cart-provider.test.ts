@@ -1004,7 +1004,7 @@ describe('cart provider shim', () => {
     }
 
     shippingName.value = 'Test Test';
-    emailField.value = 'alonso@hey.com';
+    emailField.value = 'casey@example.test';
     shippingLine1.value = '1228 W La Entrada';
     shippingCity.value = 'Corrales';
     shippingState.value = 'NM';

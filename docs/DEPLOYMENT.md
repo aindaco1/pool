@@ -8,7 +8,7 @@ workflow. Use [Podman](PODMAN.md) for local containers,
 ## Configure a Fork
 
 1. Initialize the recorded submodules and install the locked dependencies as described in [Contributing](CONTRIBUTING.md).
-2. Set identity, site/Worker URLs, admin seed users, and provider options in `_config.yml` using [Customization](CUSTOMIZATION.md). Keep `_config.local.yml` limited to local overrides.
+2. Set the [private recovery secret](SECURITY.md#private-admin-recovery) in the Worker. Set identity, site/Worker URLs and provider options in `_config.yml` using [Customization](CUSTOMIZATION.md). Keep `_config.local.yml` limited to local overrides.
 3. Set the fork's Pages custom domain in `CNAME` and GitHub Pages settings, configure its DNS mapping to the GitHub Pages host, and enable HTTPS.
 4. Preview the setup helper with `npm run setup:deploy -- --mode=production --dry-run`. Review its account, namespace, secret, repository, and deployment plan before applying it.
 5. Configure payment and webhook credentials through [Payment Processor](PAYMENT_PROCESSOR.md), sender/domain verification through [Email](EMAIL.md), and any enabled shipping/tax provider through [Shipping](SHIPPING.md) and [Tax Calculator](TAX_CALCULATOR.md).
