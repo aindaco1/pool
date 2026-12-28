@@ -4,6 +4,15 @@ The Worker owns canonical checkout, Stripe integration, pledge persistence,
 order-scoped supporter access, email delivery, live data, administration, and
 scheduled campaign settlement.
 
+Wrangler executes [build-entry.mjs](build-entry.mjs) before bundling.
+Edit [src/index.js](src/index.js) and the relevant modules in `src/`.
+The generated `.wrangler/pool-entry.mjs` contains private editor source
+material. Keep it out of public artifacts and debugging reports.
+
+The [system map](../docs/ARCHITECTURE.md#system-map) traces the campaign
+feed and checkout. For a pending pledge, use the [diagnostic table](../docs/WORKER_API.md#troubleshoot-a-pledge)
+before considering any payment or inventory action.
+
 ## Development
 
 Run the complete local stack from the repository root:

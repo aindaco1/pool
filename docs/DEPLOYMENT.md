@@ -25,13 +25,34 @@ and provider values in ignored `worker/.dev.vars`, not a backup of production
 credentials. Required KV bindings include `PLEDGES`, `VOTES`, and `RATELIMIT`;
 write paths fail closed if rate-limit storage is unavailable.
 
+## Verify a release
+
+A release tag identifies a version. Use the run history to identify the
+revision each service actually received.
+
+| Event | What it changes | How to verify |
+| --- | --- | --- |
+| Draft-only push | The saved Git working copy. The Pages push trigger ignores `_campaign_drafts/**` alone. | Inspect the working-copy revision and protected preview. |
+| Other push to `main` | [Refresh Production Pages](../.github/workflows/deploy.yml) builds and publishes the site. | Compare the run commit to the expected revision and [check the campaign feed](ARCHITECTURE.md#verify-a-published-campaign). |
+| Scheduled refresh | Pages refreshes at 06:00 and 07:00 UTC to cover the Mountain time daylight-saving change. | Check the configured campaign timezone and the built lifecycle state. This is separate from Worker cron. |
+| [Release Provider Evidence](../.github/workflows/release-provider-evidence.yml) | DNS and admin policy evidence. | Check the result separately from either deployment. |
+| Manual [Deploy Production](../.github/workflows/deploy-production.yml) | The selected revision supplies the Worker and Pages. | Inspect the input ref, Worker deploy, Pages publish, purge, admin policy and crawl checks individually. |
+
+The two publication workflows share the `production-operations` concurrency
+group. A pending run may be waiting for a Pages refresh. Inspect the active
+run before dispatching another one.
+
+If a coordinated release stops after the Worker step, the two services can
+serve different revisions. Record the successful steps and verify the public
+feed and API behavior separately. For a code rollback, choose an approved,
+compatible prior commit and follow the same coordinated release path. Preserve
+payment checkpoints, claims, pledge history and email state. [Data recovery](BACKUP_RESTORE.md)
+requires a separate decision. Decide whether a [diary check](#post-deploy-diary-check)
+is intended before every maintenance dispatch.
+
 ## Release Workflow
 
-Push reviewed changes to `main` to refresh the production GitHub Pages site:
-
-```bash
-git push origin main
-```
+Merge a reviewed pull request into `main` for an ordinary Pages refresh.
 
 Worker releases use the manually dispatched **Deploy Production** GitHub Actions
 workflow with a reviewed branch, tag, or commit in its `ref` input. Both jobs

@@ -4,6 +4,14 @@ Use this index to find the guide that owns a task. The root
 [README](../README.md) introduces The Pool; these guides describe its current
 implementation and operating procedures.
 
+## Where to start when something breaks
+
+- **A saved edit is invisible** — trace the [published campaign revision](ARCHITECTURE.md#verify-a-published-campaign) before rebuilding or overwriting a working copy.
+- **A pledge is pending or missing** — use the [pledge checks](WORKER_API.md#troubleshoot-a-pledge) to distinguish card setup, persistence, charging and delivery.
+- **Progress differs from the expected charge** — check the [funding calculation](ARCHITECTURE.md#money-and-inventory) and [reporting rules](PAYMENT_PROCESSOR.md).
+- **The site changed but checkout looks old** — compare [Pages and Worker releases](DEPLOYMENT.md#verify-a-release).
+- **A contributor needs a first test** — use the [system map](ARCHITECTURE.md#system-map) and [focused checks](TESTING.md#choose-a-test-by-change).
+
 ## Start Here
 
 | Task | Guide |
