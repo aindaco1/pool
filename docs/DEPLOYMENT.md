@@ -28,7 +28,10 @@ write paths fail closed if rate-limit storage is unavailable.
 ## Verify a release
 
 A release tag identifies a version. Use the run history to identify the
-revision each service actually received.
+revision each service actually received. For a [tax data change](TAX_CALCULATOR.md#refresh-and-review),
+check the Worker’s pinned dependency and compare a local match with a
+fallback using synthetic inputs. A successful Pages refresh verifies only
+the site half of that change.
 
 | Event | What it changes | How to verify |
 | --- | --- | --- |
