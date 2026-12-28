@@ -19,8 +19,8 @@ category: "Short Film"
 short_blurb: "Set during the height of the cold war, **Human Error** follows two officers within a remote nuclear launch site as they receive contradicting orders from command control."
 show_ongoing: false
 single_tier_only: false
-stretch_hidden: true
-custom_late_support: false
+stretch_hidden: false
+custom_late_support: true
 runner_report_emails: []
 long_content:
   - type: "image"
@@ -139,12 +139,24 @@ tiers:
     stackable: false
     category: "digital"
     late_support: false
-stretch_goals: []
+stretch_goals:
+  - threshold: 7000
+    title: "DEFCON 1"
+    description: "The air raid sirens are starting, and ash is falling from the sky. At defcon 1, this production will be able to completely restructure itself around improved options for equipment, insurance, and resources."
+    status: "unlocked"
+  - threshold: 6000
+    title: "DEFCON 2"
+    description: "We are moments away from potential nuclear war. Man your posts, because if this stretch goal is reached, we are going to approach this production with more resources than previously thought possible."
+    status: "locked"
+  - threshold: 5500
+    title: "DEFCON 3"
+    description: "Pushing past our estimated amount, this first stretch goal would give us even more freedom within our current budget."
+    status: "revealed"
 ongoing_items: []
 diary: []
 decisions: []
-_pool_draft_base_hash: "462cc171fc3f23f1af1d48d3e28355ebe89531222631497eec561150dcf2aa90"
-_pool_draft_saved_at: "2026-10-24T05:32:21.228Z"
+_pool_draft_base_hash: "923e6f512429c6eae28888afa9431d83431ae88f4d10c4a274e4d00ff3c6a0df"
+_pool_draft_saved_at: "2026-12-28T21:15:22.965Z"
 instagram: "https://www.instagram.com/a.m._cinematics_/"
 campaign_background: "/assets/images/campaigns/human-error/background-20261014-064707-75f442a0.png"
 progress_background: "/assets/images/campaigns/human-error/progress-20261014-011629-4e76a7ed.png"
