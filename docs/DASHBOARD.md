@@ -19,7 +19,10 @@ The dashboard is available at:
 - `/admin/`
 - `/es/admin/`
 
-Admins sign in with an email magic link. Deployed Workers email the link through Resend and do not return it in the browser response. Local development can expose the link only when the site/Worker base is localhost or when `ADMIN_EXPOSE_LOGIN_LINK=true` is set explicitly; when exposed, the sign-in status presents a localized **Open admin** link instead of printing the tokenized URL as text. Local development grants bootstrap super-admin access through `ADMIN_BOOTSTRAP_EMAILS` in ignored `worker/.dev.vars`; production uses a [private recovery secret](SECURITY.md#private-admin-recovery).
+Admins sign in through a link sent to their email. Use the dashboard to
+manage assignments. For local testing, follow [Contributing](CONTRIBUTING.md)
+with a test account. For a new deployment, follow the
+[private setup guide](SECURITY.md#private-admin-recovery).
 
 Admin sign-in can require Cloudflare Turnstile. Configure the public widget key in `_config.yml` as `admin.turnstile_site_key`, and store the matching `TURNSTILE_SECRET_KEY` as a Worker secret. When the secret is configured, `POST /admin/auth/start` verifies the challenge token before rate-limit writes, login-nonce writes, or magic-link email delivery. `ADMIN_TURNSTILE_BYPASS=true` is available only for local/test automation and must not be enabled on deployed Workers.
 

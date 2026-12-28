@@ -6,6 +6,8 @@ implementation and operating procedures.
 
 ## Where to start when something breaks
 
+- **An estimate appears to be missing local tax** — [read the quote’s coverage](TAX_CALCULATOR.md#reading-a-tax-estimate) and check which data the Worker uses.
+
 - **A saved edit is invisible** — trace the [published campaign revision](ARCHITECTURE.md#verify-a-published-campaign) before rebuilding or overwriting a working copy.
 - **A pledge is pending or missing** — use the [pledge checks](WORKER_API.md#troubleshoot-a-pledge) to distinguish card setup, persistence, charging and delivery.
 - **Progress differs from the expected charge** — check the [funding calculation](ARCHITECTURE.md#money-and-inventory) and [reporting rules](PAYMENT_PROCESSOR.md).
@@ -60,6 +62,7 @@ implementation and operating procedures.
 
 ## History and Prospective Work
 
+- [v1.4.0 upgrade checklist](release-evidence/v1.4.0.md) covers checks and rollback for this release.
 - [Changelog](../CHANGELOG.md): completed releases and changes under Unreleased.
 - [Release evidence](release-evidence/): dated validation records with environment and provider limitations.
 - [Roadmap](ROADMAP.md): prospective work, without implying implementation or release acceptance.
@@ -89,3 +92,11 @@ are excluded from the public Jekyll artifact in [_config.yml](../_config.yml).
 - [Platform reuse migration](platform-reuse-2026-09-14.md): source candidate, characterization, validation limits and independent rollback.
 
 - [Platform reuse batch 2](platform-reuse-batch2-2026-09-14.md): shared primitives, characterization and independent rollback.
+
+## Writing public release notes
+
+Describe what changed, who will notice it and what a fork needs to verify.
+Use synthetic examples. Summarize checks and their limits in the release
+record. Keep raw logs, screenshots of real accounts, customer records and
+deployment-specific settings in private operator records. Review the
+rendered Markdown and attachments before publishing.

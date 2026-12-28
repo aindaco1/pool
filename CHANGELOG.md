@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-27
+
+### Pledges and checkout
+
+- Checkout and Manage Pledge can use local tax estimates for eligible ZIP codes from 19 states. When a source expires or a ZIP spans conflicting rates, supporters see a regional estimate with a warning that local taxes may be missing.
+- A data refresh leaves confirmed pledge totals and campaign progress unchanged. The Worker uses the reviewed data bundled with its release, so checking a ZIP against that data requires no new network request.
+- Select menus use the same dropdown indicator across campaign pages, the cart and the dashboard.
+
+### Maintaining a fork
+
+- The guides trace a campaign from a saved edit to a published page and follow a pledge through confirmation and settlement. They also explain how to verify the site and Worker separately.
+- Access settings stay private. Review the [upgrade checklist](docs/release-evidence/v1.4.0.md) before deploying a fork.
+
 ## 1.3.1 — 2026-12-21
 
 ### Pledges and payment recovery

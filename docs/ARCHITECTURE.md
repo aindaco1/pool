@@ -19,6 +19,7 @@ flowchart TB
     Pages --> Browser["Supporter cart"]
     Pages -->|campaigns.json| Worker["Cloudflare Worker"]
     Browser -->|checkout| Worker
+    Rates["Reviewed Platform tax data"] -->|bundled at release| Worker
     Worker -->|serialize critical changes| Coord["Durable Objects"]
     Worker -->|save pledge and projections| KV["PLEDGES KV"]
     Worker -->|card setup, later charge| Stripe

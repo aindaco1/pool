@@ -2,8 +2,8 @@
 
 **Dust Wave's open-source crowdfunding platform** — [pool.dustwave.xyz](https://pool.dustwave.xyz)
 
-The current release is **[v1.3.1](https://github.com/aindaco1/pool/releases/tag/v1.3.1)**. See the [Changelog](CHANGELOG.md) for release
-history and [release evidence](docs/release-evidence/v1.3.1.md) for validation records.
+The current release is **[v1.4.0](https://github.com/aindaco1/pool/releases/tag/v1.4.0)**. See the [Changelog](CHANGELOG.md) for release
+history and [release evidence](docs/release-evidence/v1.4.0.md) for validation records.
 Prospective work belongs in the [Roadmap](docs/ROADMAP.md).
 
 The Pool combines a static Jekyll site, a first-party browser cart, and a
@@ -15,7 +15,8 @@ multiple campaigns, each persisted and settled as a separate campaign pledge.
 ## Features
 
 - Accountless pledging and order-scoped magic links to manage, cancel, or update a card.
-- Worker-verified pricing, tax, shipping, optional platform tips, and limited-reward inventory.
+- Worker-verified pricing, shipping, optional platform tips, and limited-reward inventory.
+- [Local tax estimates](docs/TAX_CALCULATOR.md#reading-a-tax-estimate) for eligible US ZIP codes, with a visible warning when local rates may be missing.
 - Physical and digital tiers, campaign and platform add-ons, variant prices, and fulfillment reports.
 - Daily pledge summaries and CSV exports with actual or estimated Stripe fees and campaign amounts after fees.
 - Campaign timelines, stretch goals, production diaries, and supporter-only decisions.
