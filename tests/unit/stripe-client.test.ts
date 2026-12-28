@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_STRIPE_API_VERSION, StripeApiError, createStripeClient } from '../../worker/src/stripe.js';
+import { DEFAULT_STRIPE_API_VERSION, StripeApiError, createStripeClient, readCardPrefix } from '../../worker/src/stripe.js';
+import { cardPaymentFields, cardStatementSettings, cardSuffix } from '../../worker/src/card-statement.js';
 import { WORKER_USER_AGENT } from '../../worker/src/version.js';
 
 describe('Stripe Worker client integrity', () => {
@@ -24,6 +25,33 @@ describe('Stripe Worker client integrity', () => {
       path: '/payment_intents', success: true, status: 200, requestId: 'req_123', objectId: 'pi_123'
     })]);
     expect(JSON.stringify(observations)).not.toContain('sk_test_secret');
+  });
+
+  it('uses the shortened static descriptor when no prefix is set and tolerates restricted account access', async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ settings: { payments: { statement_descriptor: 'DUSTWAVE MERCH' } } }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockRejectedValueOnce(new Error('timeout'));
+    vi.stubGlobal('fetch', request);
+    const prefix = await readCardPrefix('sk_test_fixture');
+    expect(prefix).toBe('DUSTWAVE M');
+    expect(cardStatementSettings({}, prefix).maxLength).toBe(10);
+    const payment = cardPaymentFields({}, { title: 'Tubers' });
+    expect(payment.statement_descriptor_suffix).toBe('TUBERSPOOL');
+    expect(prefix + '* ' + payment.statement_descriptor_suffix).toHaveLength(22);
+    expect(await readCardPrefix('sk_test_fixture')).toBe('');
+    expect(await readCardPrefix('sk_test_fixture')).toBe('');
+    expect(request).toHaveBeenCalledWith('https://api.stripe.com/v1/account', expect.objectContaining({ method: 'GET' }));
+  });
+
+  it('derives stable card names from campaign titles and respects overrides', () => {
+    expect(cardSuffix({}, { title: 'El Río' })).toBe('ELRIO-POOL');
+    expect(cardSuffix({}, { title: 'Human Error', statement_descriptor_suffix: '' })).toBe('HUMANERROR');
+    expect(cardSuffix({}, { title: 'POSSESSIONS' })).toBe('POSSESSION');
+    expect(cardSuffix({}, { title: 'Tubers', statement_descriptor_suffix: '123*' })).toBe('TUBERSPOOL');
+    expect(cardSuffix({}, { title: 'Tubers', statement_descriptor_suffix: 'tubers-pool' })).toBe('TUBERS-POOL');
+    expect(cardSuffix({}, { title: '2026 👋' })).toBe('THE POOL');
+    expect(cardSuffix({ PLATFORM_NAME: 'Cinema' }, { title: 'One' })).toBe('ONE-CINEMA');
   });
 
   it('normalizes Stripe decline details for durable recovery decisions', async () => {

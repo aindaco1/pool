@@ -1,12 +1,12 @@
 ---
 layout: default
 title: Campaign Creator Checklist
-description: A complete prep checklist for creators launching a campaign on The Pool, including project Save, protected Preview, Publish, media, rewards, add-ons, promotion, checkout, reports, and fulfillment.
+description: Prepare your campaign on The Pool. Check rewards, shipping, the name on card statements, private previews, promotion, pledge status and fulfillment.
 permalink: /creator-campaign-checklist/
 lang: en
 indexable: false
 translation_key: creator_campaign_checklist
-last_modified_at: 2026-09-29
+last_modified_at: 2026-12-28
 ---
 
 <div class="creator-checklist-layout">
@@ -14,95 +14,37 @@ last_modified_at: 2026-09-29
 
 # Campaign Creator Checklist
 
-This page is a practical handoff guide for creators preparing a campaign for **The Pool**.
-
-It is designed to answer one simple question:
-
-> What do we need from a creator to launch a campaign that feels complete, trustworthy, and exciting?
-
-This checklist covers:
-
-- required campaign fields
-- image and video deliverables
-- copy and word-count guidance
-- tier and reward strategy
-- campaign and platform add-on planning
-- physical reward and shipping requirements
-- tax, free-shipping, and fallback expectations
-- promotion, share links, embeds, reporting, and fulfillment handoff
-- QR/referral links and supporter Blast prep
-- dashboard access, drafts, and publishing expectations
-- optional materials that make a campaign feel richer and more persuasive
+Start with [the short version](#the-short-version) to gather your materials. If your page is already built, go to the [final checks](#readiness-checklist). For a question from a supporter, see [payments and pending pledges](#tax-and-checkout-expectations).
 
 ## Current Platform Notes
 
-Reviewed September 29, 2026, against The Pool's releases through **v1.2.22**. This checklist covers the current creator workflow:
+*Reviewed December 28, 2026 · The Pool {{ site.platform.release_label }}*
 
-- creators and campaign teams can use campaign-specific dashboard access for normal campaign setup, edits, previews, reports, analytics, marketing links, and supporter Blast work instead of direct repository access
-- super admins bootstrap preview-only campaigns, assign or create campaign users, and handle platform-only controls, while assigned campaign users own day-to-day campaign prep
-- campaign-wide **Save**, **Preview**, and **Publish** cover all nine authoring tabs, including revisions to already-public campaigns; Content **Save draft** remains a separate browser backup
-- protected previews show the latest successfully saved project, while public pages and checkout use the published campaign
-- super admins can archive non-live campaigns without deleting their source or campaign-owned media
-- the dashboard media library can search and filter campaign images, video, and audio; show dimensions, duration, file size, references, optimization state, missing derivatives, and placement warnings; and safely replace same-campaign source files without changing their public path
-- alt text is recommended for meaningful content images and never blocks saving or publishing; mark purely decorative images explicitly
-- campaign video uploads accept MP4, WebM, and MOV files up to 100 MB; image optimization publishes automatically after validation, while video conversions still need review
-- campaign add-ons can be attached to one campaign and count toward that campaign's goal
-- blank product or variant inventory means unlimited; an explicit `0` means sold out
-- add-on variants can inherit the product's base price or use an explicit per-variant price override, including a valid `$0` override; the Worker still verifies current prices and preserves valid historical prices for unchanged saved selections
-- assigned campaign users receive daily pledge ledgers and post-deadline fulfillment exports by default; campaign settings lets you deselect users or add other recipients
-- hosted embeds give creators a live widget for websites and HTML-friendly partner pages
-- campaign pages include built-in share links for Bluesky, X, Threads, Facebook, SMS, and email
-- share intents use the campaign's current state, title, blurb, and public URL where each platform supports message text
-- upcoming campaigns can collect one-time launch reminder signups before pledging opens
-- campaign launch/deadline timing follows the deployment's configured platform timezone
-- campaign analytics keep gross campaign revenue visible while also showing net campaign revenue after allocated processor fees
-- platform operators can monitor Cloudflare and Resend plan usage from the admin dashboard without exposing provider tokens in browser code
-- campaign teams can use protected preview links to review draft campaigns privately before public launch
-- campaign teams can build tracked campaign URLs, save referral codes, generate browser-local QR previews/downloads, save explicit shared Marketing drafts, and review referral/UTM performance from Analytics
-- Campaigns -> Blast can save explicit shared drafts and send supporter email blasts with hosted campaign images, selected existing campaign images, and email-safe YouTube/Vimeo links
-- production campaign updates use durable delivery with bounded retries; diary, milestone, and live announcement messages include a campaign-scoped one-click unsubscribe, while pledge and payment messages remain transactional
-- dashboard reloads return campaign teams to their last allowed tab, selected campaign, and Campaigns subtab so repeated content, Marketing, and Blast work resumes in place
-- custom checkout can collect explicit consent for one abandoned-checkout reminder, which is separate from launch reminders and ordinary campaign blasts; campaign teams can review aggregate reminder health and use scoped suppression controls without retrying individual carts
-- a campaign can optionally publish a localized, indexable product page for its featured physical tier only after the reward has a positive price, image, description, and exact expected availability date; this does not by itself create Merchant Center or Google Shopping placement
-- the public Terms state the default final-sale/no-returns policy, the process for damaged, defective, incorrect, or missing items, and the creator's responsibility to communicate material production or fulfillment changes
-- public performance and SEO work make campaign progress, share links, localized metadata, generated share cards, deferred YouTube hero embeds, responsive image delivery, and the lightweight first load more reliable, but creators still need to provide optimized media and concise copy
+1. **Get access.** Send the project title and your editors’ names and emails to the platform team. A super admin creates a private campaign. Open [Campaigns in the dashboard](/admin/) and select the project assigned to you.
+2. **Prepare the page.** Work across all nine campaign tabs. Use the header **Save** to share a working copy with your team. **Save draft** in Content only backs up that editor in your current browser.
+3. **Review privately.** Use **Preview** to invite reviewers for 24 hours. Check the page on a phone, then review the [card statement name](#card-statement-name) in Settings. Reviewers cannot pledge in a preview.
+4. **Publish and verify.** Wait for **Live** and open the public link in a signed-out browser. A future start date makes the campaign public as upcoming. Pledging opens at midnight on the start date and closes at 11:59:59 p.m. on the deadline in the platform time zone ({{ site.platform.timezone }}).
+5. **After the deadline**, check [payment status and fulfillment records](#campaign-reports-and-fulfillment-handoff) before sending rewards. A campaign can reach its goal even if a supporter’s card later fails.
 
 ## The Short Version
 
-If a creator only reads one section, use this one.
+**To publish**, the dashboard checks for a title, a positive funding goal and valid start and end dates in order. A complete launch also needs the materials below.
 
 ### Required at launch
 
-- campaign title
-- slug, or approval of the dashboard-derived slug before public links are shared
-- creator name
-- category
-- funding goal
-- start date
-- deadline
-- short blurb
-- square hero image
-- wide hero image or campaign video
-- at least one tier
-- tier name, price, and description for each tier
-- review assigned report recipients and any additional email addresses
-- dashboard editor email addresses, if the creator or team will edit the campaign directly
-- optional preview reviewer email addresses for people who will see the private draft before launch
-- a launch reminder decision for upcoming campaigns: enabled public form, no form, or launch without a pre-launch signup period
+- Approve the campaign title, permanent URL, creator name, category and one-sentence pitch.
+- Confirm the goal in US dollars, launch date, deadline and time zone with your team.
+- Prepare a square cover for the campaign card and a wide image or pitch video for the campaign page.
+- Give each reward a name, price, description, availability and delivery plan. Choose one to feature.
+- Review the [name supporters may see on their card](#card-statement-name), especially if your title is long or similar to another project.
+- Choose who can edit, who will publish, who gets reports and who handles delivery problems.
 
 ### Strongly recommended
 
-- creator image
-- long-form campaign description
-- 3 to 6 tiers total
-- 1 to 3 support items, if relevant
-- campaign add-ons, if the campaign has fixed-price merch or extras
-- 1 campaign pitch video
-- 3 to 8 additional stills or gallery images
-- a launch promotion plan that includes the campaign embed code
-- QR/referral link destinations for print, venues, partners, and social bios
-- a first supporter Blast plan for launch or final-push messaging
-- launch-week share captions for upcoming, live, final-push, funded, and ended states
+- Prepare a creator photo, a longer pitch, a short video and three to eight stills with useful descriptions.
+- Plan a small set of distinct tiers. A single clear reward can work well. Add support items or campaign extras only when they meet a specific need.
+- List any private reviewers. If you publish early, check whether the upcoming page offers the optional one-time launch reminder.
+- Prepare [tracked links, QR codes, Instagram artwork and an embed](#promotion-and-embeds) for the places you plan to promote the campaign. Draft your first supporter update.
 
 ### Required if anything is physical
 
@@ -146,25 +88,17 @@ The best campaigns do not overwhelm people with information. They make it easy t
 
 ## Core Campaign Information
 
-These are the foundational fields every campaign needs.
-
-| Item | Required | Guidance |
-|------|----------|----------|
-| Campaign title | Yes | Aim for 2 to 8 words. Short, memorable, readable at card size. |
-| Slug | Yes by launch | Lowercase, hyphenated, stable. The dashboard can derive it from the title for preview-only creation, but approve it before public links are shared. Example: `midnight-picnic`. |
-| Creator name | Yes | Public-facing display name. |
-| Category | Yes | Short and legible. Example: `Short Film`, `Feature Film`, `Album`, `Zine`. |
-| Funding goal | Yes | Whole-dollar amount. |
-| Start date | Yes | Real public launch date. |
-| Goal deadline | Yes | Real end date. |
-| Short blurb | Yes | One clear sentence, ideally 12 to 24 words. |
-| Featured tier | Recommended | Choose the clearest entry-point tier. |
-| Campaign user reports / Additional report emails | Review | Assigned users are selected by default. Deselect anyone who should not receive reports; optionally add other recipients. Save and Publish changes. |
-| Fulfillment owner | Recommended | Who is responsible for campaign rewards after a successful charge. |
-| Dashboard editors | Recommended | Authorized creator/team emails that receive campaign-specific admin access. |
-| Preview reviewers | Optional | Trusted emails that receive a protected preview link before public launch. |
-| Launch reminders | Optional | If the campaign has a pre-launch period, decide whether to collect one-time email reminders before pledging opens. |
-| Featured reward Shopping page | Optional | Keep it disabled unless the featured tier is physical and its price, image, description, shipping treatment, policy copy, and exact expected availability date are complete. |
+| Field | What to check |
+|---|---|
+| Title | Aim for 30 characters or fewer so the title fits on the card. |
+| Slug | Check the permanent URL before sharing it. The dashboard creates a lowercase, hyphenated slug from the original title, such as `midnight-picnic`. |
+| Creator and category | Choose your public name and a short category such as Short Film, Album or Zine. |
+| Goal and dates | Set the goal in whole dollars. Confirm the public start date and final day for pledges. |
+| Short blurb | Write one sentence. Aim for 80 characters or fewer. |
+| [Card statement name](#card-statement-name) | Review the automatic name. An override is optional. |
+| Featured tier | Choose the clearest entry point. Enable the optional [Shopping page](#optional-featured-reward-shopping-page) only for an eligible physical reward. |
+| Editors and reviewers | Give editors campaign access. Invite other reviewers through Preview. |
+| [Reports](#campaign-reports-and-fulfillment-handoff) | Confirm the recipient list and who will deliver each reward. |
 
 <figure class="creator-checklist-screenshot creator-checklist-screenshot--compact">
   <img src="/assets/images/checklists/creator-campaign-checklist/creator-facts.png" alt="Creator facts panel showing creator image, name, category, and embed link." loading="lazy">
@@ -173,57 +107,23 @@ These are the foundational fields every campaign needs.
 
 ## Admin Dashboard Handoff
 
-The Pool uses a private admin dashboard for normal campaign editing and operations. Campaign creators do not need direct repository access for supported edits, and assigned campaign users use the dashboard as their working space for launch prep.
+Give each editor their own account. A campaign user can work on assigned projects, review reports and contact supporters. Send a protected preview link to someone who only needs to review the page. The platform team manages access and can archive a campaign once it is no longer live.
 
-The dashboard can manage:
+Before sharing any links, agree on the permanent campaign URL, the person who can approve pricing and shipping changes, and who will publish. Use the help icon beside a field to check what it controls. You can paste a list of emails into the preview invitation and additional report recipient fields.
 
-- campaign settings, dates, blurbs, images, video, shipping options, and optional featured-reward Shopping fields
-- long-form campaign content through the WYSIWYG block editor
-- tiers, support items, campaign add-ons, stretch goals, diary entries, and decisions
-- report previews, supporter lists, analytics, marketing/referral links, and embed-builder shortcuts
-- campaign QR downloads and saved referral links for promotion channels
-- supporter Blast drafting, test sends, live sends, and read-only sent history
-- share-link copy and social-preview inputs through the same title, blurb, hero image, and campaign-state fields shown on the public page
-- protected preview links for trusted reviewers before the campaign is public
-- a manifest-backed media library with search, type filters, optimization/reference details, placement warnings, and safe same-campaign replacement
+### Card statement name
 
-Before launch, confirm:
+In **Campaigns → Settings**, look for **Card statement name**. If the field is available, leave it blank to follow the campaign title automatically. Check the preview again after a title change. Choose a name a supporter will recognize weeks later, even on a shared card.
 
-- which creator or team emails need campaign-specific dashboard access
-- which external reviewers, if any, receive protected preview links
-- who on the creator team owns publishing campaign changes from the dashboard
-- whether platform review is required before launch, especially for pricing, tax, shipping, inventory, or provider-sensitive changes
-- which fields become final once public links are shared, especially slug, URL, prices, inventory, shipping, and tax expectations
-- whether the optional Shopping page stays disabled or has a complete, confirmed featured physical reward and availability date
+- The automatic name keeps up to 10 letters and digits from the title. It adds `-POOL` or `POOL` if the whole name still fits in 10 characters. For example, *Tubers* becomes `TUBERSPOOL` and *Human Error* becomes `HUMANERROR`.
+- The preview includes the shared Stripe prefix when available. The counter measures your part. If it reads **10 / 10**, `TUBERSPOOL` fits and `TUBERS-POOL` is one character too long. Banks may shorten what they show.
+- To override the suggestion, enter only your campaign’s part. Use A–Z, numbers, spaces or hyphens and include at least one letter. A custom name stays fixed when the title changes. Clear the field to restore automatic naming.
 
-Operational notes:
-
-- A super admin can create a preview-only campaign with only a title, then assign existing campaign users or create new campaign users. From there, assigned campaign users can complete the campaign in the dashboard. The campaign remains hidden from public campaign routes, embeds, share cards, sitemap output, and prefetching until launched.
-- Super admins can archive non-live campaigns. Archiving moves campaign source and campaign-owned media into the archive path instead of deleting the work.
-- New tier, support item, add-on, decision, and variant IDs can be derived from names/labels in the dashboard; legacy IDs stay stable.
-- Use the campaign header **Save** to keep the whole project across sessions and devices. Content **Save draft** only backs up that editor in the current browser.
-- Publishing campaign or settings changes commits through the platform workflow and may take time to deploy.
-- Protected preview links expire after 24 hours, can be regenerated by an authorized campaign user, and do not make a preview-only campaign visible on public campaign routes.
-- User management is separate from publishing: dashboard users save to Worker KV and do not create GitHub commits.
-- Admin sign-in may include a Cloudflare Turnstile challenge before the email magic link is sent.
-- Upcoming campaign launch reminder forms may also use Cloudflare Turnstile; platform operators configure those keys and secrets, not campaign creators.
-- Campaign launch and deadline dates use the platform timezone: launch is at midnight on the start date, and closing is at 11:59:59 PM on the deadline. The dashboard **State** follows those dates automatically. Confirm the timezone before publishing time-sensitive copy.
-- Analytics distinguish gross campaign revenue from net campaign revenue after allocated processor fees, which helps creators reconcile campaign totals without hiding the public funding math.
-- Marketing and Blast shared drafts use their own explicit Load / Save / Clear actions and expire after seven days. They are separate from campaign project Save and the Content editor's browser backup.
-- Blast images upload to the campaign asset path before automatic dry-run validation, while YouTube and Vimeo blocks become email-safe links instead of embedded players.
-- Media-library warnings are advisory launch checks. Resolve broken references and missing derivatives, and review file-size or aspect-ratio warnings before publishing.
-- Replacing an existing source file keeps its public path and can affect every published placement using it after deployment. For an unpublished revision, upload a new file through the campaign editor. Same-path replacement is limited to the same campaign and media type and rejects stale edits.
-- Shopping publishing fails closed when the featured reward or expected availability date is incomplete, so leave the switch off until every required fact has been confirmed.
+**Save** keeps the change in the draft. **Publish** applies it to future charges, including existing pledges awaiting collection. If you change it during fundraising, tell supporters what to look for.
 
 ### Short Blurb Guidance
 
-Think of the short blurb as the project’s logline, not its full pitch.
-
-- **Ideal length:** `12 to 24 words`
-- **Maximum target:** `30 words`
-- **Best use:** premise + format + tone
-
-Good pattern:
+Aim for one sentence of about 80 characters. Give readers a sense of the premise, format and tone, then check the card on a phone.
 
 > A haunted community-access broadcast returns as a 14-minute sci-fi short.
 
@@ -231,30 +131,26 @@ Good pattern:
 
 Open [the dashboard](/admin/), select **Campaigns**, and choose your campaign. The header actions cover Settings, Content, Tiers, Support Items, Add-Ons, Stretch Goals, Ongoing Items, Diary Entries, and Decisions together.
 
-| Action | What it does | What reviewers or supporters see |
-|--------|--------------|---------------------------------|
-| **Save draft** in Content | Backs up Content text and existing media references in this browser, profile, site, and editor language. Selected files still need uploading. | No change to the saved project or public page. Other authoring tabs are not included. |
-| **Save** in the campaign header | Saves the whole project, including staged Content and Diary uploads, as a shared working copy. | Active protected preview links show this saved version. The public campaign stays unchanged. |
-| **Preview** in the campaign header | Saves current edits, then opens the protected-preview sharing controls. Invite reviewers only when you want them to receive a link. | A read-only campaign preview with pledging disabled. Links expire after 24 hours. |
-| **Publish** in the campaign header | Saves current edits, then publishes the working copy. | The campaign becomes public, or an existing public campaign receives the revision, after deployment. Pledging still follows campaign dates. |
+| Action | Who can see the result |
+|---|---|
+| **Save draft** in Content | Only you, in this browser profile and editor language. It saves text and existing media references. Upload new files with **Save**. |
+| **Save** | Your team and anyone with an active preview link see the shared copy, including uploaded Content and Diary media. The public page and checkout stay unchanged. |
+| **Preview** | Saves your edits and opens the sharing controls. Only reviewers you invite receive a link. The page is read-only and links expire after 24 hours. |
+| **Publish** | Saves the project and makes it public once the site updates. The dates determine when supporters can pledge. |
 
-Use this sequence for a new campaign or a revision:
+1. Click **Save** and keep the editor open until the upload count finishes and the header says **Saved**. If you kept typing during the save, check whether you need to save again.
+2. Open **Preview**. On a phone and a computer, test the hero video, backgrounds, gallery and links. Check each tier, price and shipping promise. A new campaign may need its first site build to finish before the preview opens.
+3. Invite reviewers. Each active link shows the latest successful save. Saving again neither sends invitations nor extends the 24-hour window.
+4. Click **Publish** when everyone has approved the same version. Follow **Deploying** through **Live**. If publication fails or the dashboard cannot confirm it, use **View deployment** when available and check the public page before trying again.
+5. Open the campaign outside the dashboard. Check both language routes, the campaign card, reward availability, the social preview and any embeds. A countdown to launch is correct for a future start date.
 
-1. Complete the relevant tabs and click **Save**. Keep the editor open until uploads and saving finish; a local thumbnail alone does not mean the file is saved.
-2. Open **Preview** and review copy, media, rewards, prices, shipping, and mobile layout. A newly created campaign needs its first site build to finish before its preview route is available.
-3. Share protected links with the intended reviewers. Later successful Saves update what existing reviewers see, but do not send invitations or extend the 24-hour expiry. Opening Preview preserves links that are still active.
-4. When ready, click **Publish**. Publication requires a title, valid start/deadline dates in order, and a positive funding goal; use the rest of this checklist for launch readiness. Publishing a future-dated campaign makes it public as upcoming.
-5. Wait for deployment, then open the public URL outside the signed-in dashboard. Check the page, localized route, media playback, reward availability, share preview, and embed. A successful Save or private Preview does not establish that the public page is updated.
-
-If another editor has changed the project, compare the preserved work with the current version before retrying. Failed saves keep editor changes; newer typing after a save began may still need another Save. **Publish** can remain available after Save because the public version has not yet been updated.
-
-If content appears missing, keep the original browser profile and any open editor tab, copy visible text, and ask the platform team to help recover it. Do not clear site data or overwrite the draft while investigating. Browser backups do not follow you to another device or language, and selected files are not preserved by **Save draft**.
+**If someone else saved first**, keep your tab open and copy any unsaved text. Compare it with the team’s latest version before reapplying your edits. If content appears missing, keep the original browser profile and editor language, leave site data intact and contact the platform team. Re-select any files that never finished uploading.
 
 ## Image Deliverables
 
-The Pool leans heavily on visuals. Even a simple campaign feels much more convincing when the images are intentional, clean, and consistent.
+Prepare a square crop for the campaign card and a wide crop for the page. Keep important details away from the edges. Check both crops at phone size before exporting the rest of your artwork.
 
-These copied examples come from existing campaigns, but they live in this checklist’s own image folder so forks can delete or replace campaign media without breaking this guide.
+The dashboard accepts PNG, JPEG, WebP and GIF images up to **8 MiB each**. Keep your originals and give each file a descriptive name.
 
 <div class="creator-checklist-example-grid">
   <figure class="creator-checklist-example creator-checklist-example--square">
@@ -429,6 +325,8 @@ You can also use a supported YouTube or Vimeo URL. YouTube hero players load aft
 
 ### Media Review After Saving
 
+- Check where an image appears in the media library before replacing it. Replacing the source at the same address can change every published use. Upload a new file in the campaign editor to review a change privately first.
+- **Remove image** clears the selection and any pending replacement. Check the caption, description and fallback image, then save and preview the result.
 - Review both the local upload preview and the deployed image or video. The editor can show a thumbnail while the public asset is still deploying.
 - Image optimization runs after upload and can publish smaller sources and responsive WebP sizes automatically after validation and the full site checks. It does not publish your saved campaign copy or prices.
 - Video conversions continue through a separate review step. Some image sizes or video derivatives are intentionally skipped when they would be larger than the source; ask the platform team about persistent warnings rather than repeatedly uploading the same file.
@@ -587,7 +485,7 @@ These examples are culled from existing campaigns and shortened where needed. Th
 ### 1. Campaign Title
 
 - **Ideal length:** `2 to 8 words`
-- **Maximum target:** about `60 characters`
+- Aim for 30 characters or fewer so the title fits on the card.
 
 ### 2. Long-Form Campaign Description
 
@@ -655,7 +553,7 @@ Provide:
 
 Provide:
 
-- audio file
+- audio file (MP3, M4A, WAV, OGG, AAC or WebM, up to **25 MiB** each)
 - title
 - optional caption
 
@@ -703,12 +601,7 @@ That means strong rewards often:
 
 ### How Many Tiers?
 
-For most campaigns:
-
-- **Ideal total:** `5 to 7 tiers`
-- **Minimum strong range:** `4 tiers`
-
-Too many options can create decision fatigue. A focused set usually performs better than a huge menu.
+Start with the smallest set of rewards you can deliver well. If you have one clear offer, consider **Single tier mode**. For a wider range, sketch five to seven options and cut any that a supporter would struggle to tell apart. Choose a featured tier with a short name that fits the campaign card, ideally within 40 characters.
 
 ### Useful Price Anchors
 
@@ -745,7 +638,7 @@ For some projects, that might be:
 
 For each tier, provide:
 
-- tier ID
+- a stable tier ID (the dashboard can generate one for a new tier)
 - tier name
 - tier price
 - tier description
@@ -791,7 +684,7 @@ Support items are optional, but useful when the creator wants supporters to fund
 
 For each support item, provide:
 
-- ID
+- a stable item ID (the dashboard can generate one)
 - label
 - target amount
 - short explanation of what it funds
@@ -854,7 +747,7 @@ Examples:
 
 For each campaign add-on, provide:
 
-- add-on ID
+- a stable add-on ID (the dashboard can generate one)
 - name
 - description
 - price
@@ -913,13 +806,15 @@ Enabling this page can make the reward eligible for product-search features, but
 
 ## Stretch Goals
 
-Optional, but most effective when they represent meaningful, real upgrades.
+List each upgrade in funding order with its dollar target, title and full description. Give each paragraph its own line. In Settings, **Hide locked stretch goals** controls when supporters see the details.
 
-For each stretch goal, provide:
+Suppose you set a **$5,000** base goal and stretch goals at **$6,000** and **$8,000**. With locked goals hidden, each milestone reveals the next upgrade.
 
-- threshold amount
-- title
-- short description
+- At $5,000, supporters can see what the $6,000 upgrade will fund.
+- At $6,000, that upgrade is marked reached and the $8,000 upgrade appears.
+- If edits or cancellations bring the total back to $5,800, the first upgrade loses its reached label and the second is hidden again.
+
+Turn off **Hide locked stretch goals** to show all public goals from the start. Goals individually marked hidden stay out of view. Check the total again after closing before committing to an upgrade.
 
 ### Stretch Goal Copy Guidance
 
@@ -956,12 +851,12 @@ Optional. Best used for questions that are fun, specific, and genuinely flexible
 
 For each decision, provide:
 
-- decision ID
+- a stable decision ID (the dashboard can generate one)
 - title
 - 2 to 5 options
-- eligibility rule
+- who can take part, either campaign supporters or only those whose payments succeeded
 - whether this is a deciding vote or an advisory poll
-- deadline; the dashboard derives open/closed status from it
+- deadline, which determines when the decision closes
 
 ### Decision Copy Guidance
 
@@ -999,14 +894,11 @@ Bad decisions are:
 
 ## Production Diary
 
-Optional at launch, but very useful once a campaign is active.
+Give each entry a title, date, time and content. Pick **Launch**, **Fundraising**, **Production**, **Post-Production** or **Fulfillment** so readers can find it in the right phase. Diary emails link directly to that entry.
 
-For each diary entry, provide:
+Keep the same entry ID when correcting an update. If your delivery date or reward changes, publish a clear update that explains what changed, who it affects and when supporters will hear from you again.
 
-- title
-- date
-- phase
-- content blocks
+Once fundraising ends, use **Ongoing Items** to describe remaining needs and amounts. Decide separately which rewards and support items, if any, will remain available for late support after a successful campaign.
 
 ### Diary Copy Guidance
 
@@ -1050,14 +942,18 @@ Good examples:
 
 ## Promotion and Embeds
 
-Plan promotion before launch, not after the page is live.
+### Share the right link
 
-The Pool includes a hosted campaign embed builder at:
+1. Open the published campaign in the language your audience reads. Share buttons for Bluesky, X, Threads, Facebook, SMS and email keep the language, referral code and supported UTM tags. Send the public URL to a teammate and check the image, title and blurb that appear.
+2. In **Marketing**, give each partner a referral code and choose a consistent UTM medium such as `social` or `email`. Save the referral link, download the QR code as PNG or SVG and scan it with a phone before printing. A downloaded image alone does not save the referral code.
+3. On the campaign page, use **Instagram** to prepare a **Story** (1080 × 1920) or **Post** (1080 × 1350). Check the crop and download or share the image. Add the campaign URL separately with Instagram’s link sticker for Stories.
+4. In **Analytics**, compare pledge counts and amounts under **Top campaign channels**. These groups use the saved UTM medium and can include cancelled pledges. Use the report’s payment status to reconcile collections.
 
-- `/embed/campaign/?slug=your-campaign-slug`
-- `/es/embed/campaign/?slug=your-campaign-slug`, for Spanish-language pages
+### Embed the campaign on a website {#embed-expectations}
 
-The embed is a live `iframe` widget for websites that allow pasted HTML. It reflects current campaign state, pledged total, countdown/progress, media settings, and the campaign call to action. The same builder also appears inside the dashboard Marketing tab alongside saved referral-code, UTM-link, and downloadable QR-code tools.
+Use the embed builder in **Marketing** or open `/embed/campaign/?slug=your-campaign-slug`. For Spanish, use `/es/embed/campaign/?slug=your-campaign-slug`. Replace the example slug with the one in your campaign URL.
+
+The widget shows live progress, campaign state and a call to action. Paste the iframe into a site that accepts HTML and try it on a phone. If the host removes the iframe, share the public campaign link instead.
 
 <figure class="creator-checklist-screenshot">
   <img src="/assets/images/checklists/creator-campaign-checklist/embed-builder.png" alt="The campaign embed builder with layout, theme, media, call-to-action controls, embed code, and preview area." loading="lazy">
@@ -1108,21 +1004,15 @@ Good examples:
   </section>
 </div>
 
-### Embed expectations
+### Send a supporter update
 
-- the embed is for websites and HTML-friendly hosts
-- social platforms use rich previews instead of rendering the iframe
-- campaign pages generate share-card metadata for social previews
-- campaign share buttons use the public campaign URL and state-aware text where supported, but Facebook and other preview-first destinations mostly use the Open Graph image/title/description
-- test the embed on mobile wherever it is pasted
-- test QR codes from a real phone camera before printing or sharing broadly
-- QR previews and PNG/SVG downloads are browser-local; saving a referral code is the explicit persistence step
-- if a host strips iframe code, use a normal campaign link plus the share-card preview instead
-- Keep Blast copy concise, image-light, and linked to hosted campaign/media URLs rather than remote image hotlinks
-- shared Marketing and Blast drafts are not autosave; use the explicit shared-draft buttons when multiple admins need the same campaign draft
-- production Blast/announcement, diary, and milestone messages include campaign-scoped one-click unsubscribe; do not describe these as mandatory transactional mail
-- production bulk mail is queued for durable, bounded delivery, so a successful live-send action may mean the message is accepted for delivery rather than already present in every inbox
-- teams running their own fork rehearse `npm run setup:deploy -- --mode=production --dry-run` before launch so provider readiness, KV namespace reuse, secrets, and deploy steps are reviewed before supporters arrive
+Use **Campaigns → Blast** to reach eligible supporters of the selected campaign. Write a clear subject and a short message. If you add a button, provide its label and destination. Choose a hosted campaign image. YouTube and Vimeo links open outside the email.
+
+Use **Save shared draft** in Blast or Marketing when another editor needs your work. Each tool has its own shared draft that expires after seven days. The campaign’s main **Save** does not save those drafts.
+
+Check the audience count and send a test to yourself. Recheck the links and audience after any edit before confirming a live send. An accepted message can still be waiting for delivery. Check sent history before trying again.
+
+Supporters can unsubscribe from campaign announcements, diary entries and milestone emails while still receiving essential pledge and payment notices. A one-time launch reminder and an optional abandoned-checkout reminder each have their own consent. Keep these addresses out of other mailing lists.
 
 ## Physical Rewards and Shipping
 
@@ -1175,7 +1065,7 @@ They usually make the most sense when:
 
 ### Shipping model for creators
 
-Shipping is calculated by the Worker, not by hand in the browser.
+The Pool calculates shipping using the selected items and the supporter’s destination.
 
 The current platform can support:
 
@@ -1202,72 +1092,47 @@ In multi-item carts:
 - campaign tiers and campaign add-ons follow the owning campaign's shipping rules
 - physical platform add-ons use a separate platform shipment
 - digital rewards and digital add-ons do not affect shipping
-- saved pledge totals, Manage Pledge, emails, reports, and fulfillment exports all use the stored Worker-calculated shipping amount
+- saved pledge totals, Manage Pledge, emails, reports, and fulfillment exports all use the shipping amount saved with the pledge
 
 ## Tax and Checkout Expectations
 
-The Pool's checkout is server-verified. The Worker rebuilds cart contents, shipping, tax, tips, add-ons, and totals before starting the Stripe payment step.
+### What to tell supporters
 
-Creators do not need to calculate sales tax themselves, but campaign copy avoids promises of tax-inclusive pricing unless that has been configured deliberately.
+> When you pledge, Stripe saves your payment method. You can change or cancel your pledge from the secure link in your confirmation email until the deadline, even if we have reached our goal. We only collect payment after the campaign ends and only if it reaches its goal.
 
-Campaign copy describes the all-or-nothing flow accurately:
+Different campaigns settle separately, even if the supporter backed them in one checkout. Pledges under the same email for one successful campaign may be combined into one charge. When checkout shows a statement name, supporters can use it to recognize the charge later. See [Card statement name](#card-statement-name).
 
-- making a pledge saves a payment method; it does not charge the campaign amount immediately
-- if the campaign does not reach its goal by the deadline, the campaign pledge is not charged
-- if the campaign reaches its goal, the saved payment method may be charged after the campaign ends; a failed or expired card can still prevent collection
-- tiers, direct/custom campaign support, support items, and campaign add-ons count toward campaign progress
-- tax, shipping, platform add-ons, and optional platform tips do not count toward campaign progress
-- The Pool does not deduct a platform commission from campaign funding, but Stripe processing fees and campaign expenses can still reduce the creator's net proceeds
+Reward tiers, support items, direct and custom campaign support, and campaign add-ons count toward the goal. Shipping, tax, platform add-ons and optional platform tips stay outside that total. The Pool charges no platform commission. Budget for payment processing, production and fulfillment.
 
-Do not write that every pledged dollar is already collected, that supporters are charged immediately, or that the creator receives the public gross total with no processing costs.
+### When someone needs help
 
-Current tax behavior can include:
+- **The amount changed.** Editing an email or destination refreshes payment setup. The Pool recalculates tax and shipping with the destination. Correct a US ZIP code and state mismatch before continuing. A suggested city is optional. A state-only tax estimate can omit local taxes even with a complete address or a zero estimate. Avoid promising a tax rate in your pitch.
+- **Confirmation is pending.** Ask the supporter to keep the checkout or return page open. After 20 seconds it explains the delay. When automatic checks stop, use **Check pledge status** on that attempt. If it remains unresolved, send the reference to [support](mailto:{{ site.platform.support_email }}). A delayed email alone is no reason to pledge again.
+- **The cart still has items.** Once confirmed, only the submitted quantities leave the cart. Check the confirmation before placing another order. If two entries look like duplicates, ask the platform team to verify payment status before anyone tries another payment.
+- **A card failed after closing.** Direct the supporter to their secure **Manage Pledge** link. Saving a new card can immediately retry the failed payment. If the team has corrected a duplicate, ask the supporter to check the amount on the secure page before paying. Never request card details by email.
 
-- a configured flat sales tax rate
-- offline rules for broader fallback handling
-- New Mexico GRT lookup support
-- optional ZIP.TAX local lookup support for forks
-- provisional browser display when the cart does not yet have enough destination detail
-
-In practice:
-
-- the cart may show tax as `--` until there is enough address information
-- final checkout totals are recalculated by the Worker
-- Manage Pledge and its confirmation dialog use the same verified tax quote, including a valid zero-tax result
-- physical rewards collect enough address detail for shipping and tax calculation
-- fulfillment reports include saved tax and shipping totals; check payment status before treating those amounts as collected
-
-Saving a card and confirming a pledge are separate steps. The checkout shows success only after the pledge is recorded. If confirmation is still pending or unavailable, use the existing attempt's status check or contact support with its reference; do not direct the supporter to create another pledge to resolve the uncertainty. A delayed confirmation email does not by itself mean the pledge failed.
+See [How The Pool works](/about/) and the [Terms](/terms/) for supporter-facing wording.
 
 ## Campaign Reports and Fulfillment Handoff
 
-Campaign-runner reports help operators and creators keep pledge and fulfillment work aligned.
+### Before launch
 
-Creators provide:
+In **Campaigns → Settings**, review **Campaign user reports**. Assigned campaign users are selected by default. Deselect anyone who does not need supporter data and check **Additional report emails**. Save and publish. Adding a report recipient does not give them dashboard access.
 
-- campaign-runner report recipient emails
-- the person or team responsible for fulfillment
-- whether any platform-operated add-ons are present
-- any special fulfillment notes for physical tiers or add-ons
-- expected delivery timing or delivery windows
-- a process and contact owner for damaged, defective, incorrect, missing, delayed, or unfulfillable rewards
-- whether rewards are grouped, split, or handled in a particular order
+Name one person to handle packing and delivery questions. Give them the expected dates, shipping notes and an agreed way to handle damaged, incorrect, missing or delayed items.
 
-Report behavior to understand:
+### During fundraising
 
-- assigned campaign users receive reports by default; review **Campaign user reports** to deselect someone, then Save and Publish
-- use **Additional report emails** for other recipients; report preferences do not grant or remove dashboard access, and super-admin access alone does not subscribe someone to every campaign
-- daily pledge ledgers run during live campaigns, with a one-time fulfillment export after the deadline, on the configured platform-timezone schedule
-- delayed daily runs and temporary delivery-queue failures retry during the same local day; recipient changes after that day's completed run take effect on the next scheduled day
-- pledge reports are a ledger/history export
-- fulfillment reports are a merged current-state view per supporter and campaign
-- the dashboard can preview and download pledge or fulfillment CSVs without sending email
-- campaign add-ons stay with the campaign fulfillment slice
-- platform add-ons are sent to the platform fulfillment slice
-- modified and canceled pledge rows may appear in pledge history, while fulfillment uses current supporter state
-- saved add-on variant and historical unit-price details remain part of the fulfillment record, so fulfill from the report rather than today's catalog display
+The **Daily pledge report** shows pledge history. A supporter who changes a pledge can appear more than once. The summary uses the current pledge amount and counts each Stripe fee once. Check which fees are actual, estimated or a mix. The amount after fees can include unpaid pledges, so reconcile it with payment status before spending.
 
-If an email report is missing, download the current CSV from **Reports** and ask the platform team to check recipients and delivery. Older missed dates or an extra same-day send need operator action. A queued report is not proof of inbox delivery, and a pledge ledger is not proof of successful charges; review payment status before fulfillment. Keep exports restricted to the people handling campaign operations and delivery.
+In **Reports**, check the campaign and report type each time. **Rows** and **Load more** control the preview. **Download CSV** includes all matching report rows. If a scheduled email is missing, download the report and ask the platform team to check delivery.
+
+### After the deadline
+
+1. Open the **Fulfillment report** for the campaign. It combines current selections by supporter. You can download a fresh copy after payment updates, even if you already received the one-time export.
+2. Confirm each payment succeeded before releasing rewards. Set aside unpaid or uncertain entries for the platform team. A reached goal or a row in the export alone does not confirm payment.
+3. Use the saved variant, quantity, price, shipping address and delivery option. Pack campaign add-ons with the campaign shipment as appropriate. The platform team handles platform add-ons separately.
+4. Keep exports with the people responsible for fulfillment. Tell supporters promptly about changes to the reward or delivery window and give them a contact for problems.
 
 ## Recommended Asset Bundle for a Strong Campaign
 
@@ -1280,7 +1145,7 @@ If a creator wants a simple target package, this is a strong one:
 - `3 to 8` gallery or inline images
 - `1` short blurb
 - `1` long-form campaign description of `300 to 900 words`
-- `5 to 7` tiers
+- one clear reward or `5 to 7` tiers if each offers something distinct
 - `0 to 3` support items
 - `0 to 5` campaign add-ons, if fixed-price extras make sense
 - `0 to 3` stretch goals
@@ -1317,88 +1182,44 @@ Suggested naming patterns:
 
 ## Readiness Checklist
 
-A campaign is usually ready when:
+### Before you publish
 
-- the title is clear
-- the short blurb is strong
-- the hero visuals are clean and correctly sized
-- the long-form page explains the project well
-- the pitch video is concise and persuasive
-- every tier is understandable at a glance
-- any add-ons are clearly scoped as campaign add-ons or platform add-ons
-- variant price inheritance and any per-variant overrides have been checked in the cart-facing UI
-- the reward mix feels intentional
-- any physical reward or add-on has shipping, inventory, variants, and fulfillment data
-- physical reward timing, sizing, final-sale, and fulfillment-problem copy agrees with the public Terms
-- free shipping, flat fallback, USPS quote, and campaign override expectations are explicit
-- tax wording does not overpromise beyond configured checkout behavior
-- campaign copy accurately explains all-or-nothing charging, campaign-progress inclusions/exclusions, and the difference between no platform commission and remaining processor/production costs
-- report recipients and fulfillment owners are set
-- dashboard editor access and publishing responsibility are confirmed
-- the full project has been saved, its protected preview reviewed, and the approved version published and checked on the deployed site
-- selected media has finished uploading, videos play on desktop and mobile, and optimization results have been reviewed
-- blank/unlimited inventory, explicit sold-out values, and limited variant counts behave as intended
-- preview-only campaign visibility, protected preview reviewers, and any archive/cancel decision are understood before launch
-- the campaign embed has been checked for launch-promotion destinations
-- QR codes download correctly and scan to the expected campaign/referral URL
-- any launch or final-push Blast copy has a subject, concise body, CTA Button Label, and CTA Button URL
-- share captions and the generated social preview feel appropriate for upcoming, live, funded, and ended states
-- every meaningful image has useful alt text, decorative images are explicitly marked, and media-library reference/optimization warnings have been reviewed
-- the featured-reward Shopping switch is off, or the selected physical tier and exact availability date pass every Shopping requirement and match campaign copy
-- no section feels like placeholder copy
+- Read the title and blurb on the campaign card. Check the slug and the [card statement name](#card-statement-name) after your last title edit.
+- Confirm the goal, dates and time zone. Ask a teammate to explain when a card will be charged after reading your page.
+- Open a protected preview on a phone and a computer. Play the video, check the gallery and backgrounds, and review alt text and decorative images.
+- Check each reward, its price, stock and variants. Try the $0 override and sold-out cases if you use them. Check that the first stretch goal appears when you intend.
+- Confirm shipping costs, sizing, delivery dates and the contact for problems. Leave Shopping off unless the featured physical reward meets [all requirements](#optional-featured-reward-shopping-page).
+- Review report recipients and assign someone to handle failed payments and fulfillment questions.
+
+### Once the public page is live
+
+- Open the published link signed out. Check the language, countdown, reward availability and public share image. If pledging is open, check cart prices and shipping choices without submitting a test pledge.
+- Scan each QR code and test the embed where it will appear. Check the Instagram crop and include a working link.
+- Send yourself a test before any supporter Blast. Check the audience and every link in the message.
+
+### After the deadline
+
+- Use the latest [fulfillment report](#campaign-reports-and-fulfillment-handoff), verify payments and assign each shipment.
+- Confirm the final stretch goals. Post a diary entry with the next production milestone, expected delivery window and a contact for questions.
 
 ## Fast Creator Worksheet
 
-If someone needs the shortest possible prep version, send them this:
+Copy these prompts into your team’s planning document. Keep reviewer addresses, report recipients and other personal details private.
 
-### Required
+### Campaign basics {#required}
 
-- campaign title
-- slug, or approval of the dashboard-derived slug before public links are shared
-- creator name
-- category
-- funding goal
-- campaign start date
-- campaign end date
-- short blurb
-- square hero image
-- wide hero image or campaign video
-- at least one tier
-- review assigned report recipients and any additional email addresses
-- dashboard editor emails, if the creator/team will edit directly
-
-### Strongly recommended
-
-- creator image
-- long-form campaign description
-- 5 to 7 tiers
-- tier images for premium or physical rewards
-- support items
-- campaign add-ons for fixed-price extras or campaign merch
-- stretch goals
-- 3 to 8 gallery images
-- campaign pitch video
-- embed destinations and launch-promotion copy
-- QR/referral destinations
-- supporter Blast copy for launch or final-push updates
-- share captions for the campaign's major states
-
+- **Project.** Title, public URL, creator, category and a one-sentence pitch.
+- **Funding.** Goal in dollars, start and end dates, time zone, and what each stretch goal pays for.
+- **Card statement.** Automatic name as previewed or the short name you want to use.
+- **Media.** Square and wide images, creator photo, video, gallery, descriptions and captions.
+- **Rewards.** Featured tier and a row per reward or add-on with price, variants, stock, eligibility, delivery method and timing.
 ### If anything is physical
 
-- mark it as physical
-- provide shipping preset or explicit size/weight metadata
-- decide whether it is free-shipping, carrier-rated, manually flat-rated, or fallback-eligible
-- provide inventory
-- provide variants and per-variant inventory if relevant
-- provide base/override pricing for add-on variants if relevant
-- provide realistic availability and delivery timing
-- confirm final-sale, sizing, and fulfillment-problem copy
-- provide fulfillment owner and delivery notes
-- if enabling the optional Shopping page, provide a complete featured physical tier and exact expected availability date
+- **Physical items.** Packed weight and size or shipping preset, shipping cost policy, delivery options, sizing, issue contact and any Shopping availability date.
+### Team and outreach {#strongly-recommended-1}
 
----
-
-This checklist is meant to help creators deliver everything needed for a campaign that feels polished, legible, and ready to support on **The Pool**.
+- **People.** Editors, private reviewers, publishing lead, report recipients and fulfillment lead.
+- **Promotion.** Partner links, QR destinations, embed locations, social images, first supporter message and first diary update.
 
 </article>
 
@@ -1410,6 +1231,7 @@ This checklist is meant to help creators deliver everything needed for a campaig
     <li><a href="#what-makes-a-campaign-feel-complete">What Makes a Campaign Feel Complete</a></li>
     <li><a href="#core-campaign-information">Core Campaign Information</a></li>
     <li><a href="#admin-dashboard-handoff">Admin Dashboard Handoff</a></li>
+    <li><a href="#card-statement-name">Card Statement Name</a></li>
     <li><a href="#save-preview-and-publish">Save, Preview, and Publish</a></li>
     <li><a href="#image-deliverables">Image Deliverables</a></li>
     <li><a href="#campaign-pitch-video">Campaign Pitch Video</a></li>

@@ -424,6 +424,22 @@ textarea.admin-settings__input--readonly {
   text-transform: none;
 }
 
+.admin-settings__statement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-top: 6px;
+  font-size: $type--ui;
+  text-transform: none;
+
+  > :last-child {
+    flex-basis: 100%;
+    color: $color--danger-text;
+  }
+}
+
 .admin-settings__rich-inline,
 .admin-items,
 .admin-settings__checkbox-list {

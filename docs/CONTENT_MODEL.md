@@ -67,6 +67,13 @@ To avoid a flash of "00 00 00 00" before JavaScript loads:
 
 Quote strings with special characters to avoid YAML parsing issues.
 
+### Card statement name
+
+The optional string `statement_descriptor_suffix` holds only the campaign's
+part of the card statement, for example `"TUBERS"`. Omit it or use an empty
+string to generate a short name from the campaign title. This is public campaign data. Use the
+[campaign settings preview](DASHBOARD.md#campaign-settings) to check the fit.
+
 ### Runner Report Recipients
 
 Assigned campaign users receive reports by default. `runner_report_emails`

@@ -381,6 +381,20 @@ static asset deployment before another browser can load them.
 
 Campaign settings include identity, dates, goal amount, charged/read-only state, runner report emails, shipping overrides, hero media, creator image, backgrounds, and other campaign front matter.
 
+**Card statement name** controls what follows the shared Stripe prefix for this
+campaign. Focus the field for a title suggestion or enter a short name such as
+`TUBERS`. Use letters A–Z, numbers, spaces and hyphens, with at least one letter.
+Clear the field to follow the campaign title automatically. The preview and
+counter include the generated name even when the field is empty. With a
+10-character prefix, Tubers becomes `TUBERSPOOL`. A shorter prefix may allow
+a longer custom name such as `TUBERS-POOL`. An override stays in place when
+you edit the title.
+
+Choose a name supporters will recognize on a shared card statement. **Save**
+keeps it in the draft. **Publish** makes it available for future charges,
+including outstanding pledges. See [Card statements](PAYMENT_PROCESSOR.md#card-statements)
+for the length limit, fallback and effect on retries.
+
 **Campaign user reports** lists assigned campaign users, selected by default.
 Uncheck someone, then Save and Publish to stop their reports for this campaign;
 checking them again resumes delivery. **Additional report emails** retains

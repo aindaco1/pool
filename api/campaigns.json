@@ -14,6 +14,7 @@ layout: null
       "source_blob_sha": {{ campaign.source_blob_sha | jsonify }},{% endif %}
       "url": {{ campaign.url | jsonify }},
       "title": {{ campaign.title | jsonify }},
+      {% if campaign.statement_descriptor_suffix %}"statement_descriptor_suffix": {{ campaign.statement_descriptor_suffix | jsonify }},{% endif %}
       "test_only": {{ campaign.test_only | default: false }},
       "state": {{ campaign.state | jsonify }},
       "creator_name": {{ campaign.creator_name | default: site.platform.default_creator_name | default: site.platform.company_name | default: site.author | jsonify }},

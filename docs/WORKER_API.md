@@ -117,7 +117,9 @@ Canonicalize the first-party cart payload and create a Stripe setup-mode Checkou
 }
 ```
 
-Returns either a custom-session bootstrap (`checkoutUiMode`, `sessionId`, `clientSecret`, `publishableKey`, `orderId`) or a hosted fallback URL.
+Returns either a custom-session bootstrap (`checkoutUiMode`, `sessionId`, `clientSecret`, `publishableKey`, `orderId`, `statementNames`) or a hosted fallback URL.
+The display-only `statementNames` array contains the distinct card suffixes
+from published campaigns. The Worker ignores client-supplied statement names.
 
 If the browser already has a billing tax destination, it can also include `billingAddress` in that payload so the final checkout quote does not have to fall back to shipping-only tax destination rules.
 
@@ -330,7 +332,7 @@ The private `/admin/` and `/es/admin/` shells use cookie-backed Worker routes in
 - `GET /admin/session` reads the current session without refreshing or writing it
 - `POST /admin/logout` clears the session
 - `GET /admin/dashboard/summary` reads role-scoped campaign summaries
-- `GET /admin/settings` reads a role-scoped settings/config snapshot for the dashboard
+- `GET /admin/settings` reads a role-scoped settings/config snapshot for the dashboard. Its `cardStatement` object supplies the preview prefix (empty if unavailable), suffix `maxLength`, automatic name limit `defaultLength`, validation `pattern` and platform `fallback`.
 - `POST /admin/settings/preview` validates settings changes without publishing
 - `POST /admin/settings/logo-upload`, `POST /admin/settings/image-upload`, `POST /admin/settings/audio-upload`, and `POST /admin/settings/video-upload` stage dashboard uploads through the same GitHub-backed publish path as their owning settings/content fields; image/video uploads request the **Optimize dashboard media** workflow with `scope=changed` after commit, while native image optimization and video transcoding still run in the repository media pipeline rather than inside the Worker
   - Video uploads accept a raw binary body with `Content-Type: video/mp4`, `video/webm`, or `video/quicktime`. Query parameters carry `filename`, `size` (exact bytes), `kind`, `campaignSlug`, and optional `collection`, `fieldPath`, `filenameBase`, `replaceGithubPath`, and `replaceSha`. The limit is 100,000,000 file bytes; metadata is limited to 8,192 URL-query characters. Session and CSRF authorization precede reading video bytes. The Worker verifies the actual streamed length against `size` and, when present, `Content-Length`, then streams base64 JSON to GitHub with a ten-minute deadline and a bounded response. Invalid/truncated streams cannot complete the GitHub JSON document; redirects and automatic write retries are prohibited. Success retains the existing path/SHA/processing response shape and reports the exact byte count.

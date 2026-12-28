@@ -306,6 +306,7 @@ const campaignFixture = {
 const singleTierCampaignFixture = {
   slug: 'sunder',
   title: 'Sunder',
+  statement_descriptor_suffix: 'SUNDER',
   state: 'live',
   goal_amount: 5000,
   pledged_amount: 0,
@@ -2517,6 +2518,7 @@ describe('Worker business logic hardening', () => {
     const tierInventory = new MockTierInventoryNamespace();
     const env = createEnv({
       CHECKOUT_PROVIDER: 'first_party',
+      CHECKOUT_UI_MODE: 'custom',
       CHECKOUT_INTENT_SECRET: 'checkout_secret_123',
       CHECKOUT_INTENTS: new MockCheckoutIntentNamespace(),
       TIER_INVENTORY_COORDINATOR: tierInventory
@@ -2528,6 +2530,7 @@ describe('Worker business logic hardening', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           campaignSlug: 'sunder',
+          statement_descriptor_suffix: 'UNTRUSTED',
           items: [
             { id: 'sunder__poster', quantity: 1 },
             { id: 'smoke-editable__standard-pass', quantity: 1 }
@@ -2541,6 +2544,8 @@ describe('Worker business logic hardening', () => {
 
     expect(response.status).toBe(200);
 
+    expect((await response.json()).statementNames.sort()).toEqual(['SMOKEEDITA', 'SUNDER']);
+    expect(mockStripeClient.checkout.sessions.create.mock.calls.at(-1)?.[0]).not.toHaveProperty('payment_intent_data');
     const sessionPayload = mockStripeClient.checkout.sessions.create.mock.calls.at(-1)?.[0];
     expect(sessionPayload.metadata.checkoutBundleMode).toBe('true');
     expect(sessionPayload.metadata.checkoutBundleCount).toBe('2');
@@ -3386,6 +3391,31 @@ describe('Worker business logic hardening', () => {
     expect(await kv.get('pledge:order-webhook-1', { type: 'json' })).toBeNull();
   });
 
+
+  it('uses the funded campaign suffix on a card update retry and the calculated label on the receipt', async () => {
+    const env = createEnv();
+    const campaignSlug = 'sunder';
+    const email = 'backer@example.com';
+    const orderId = 'retry-1';
+    await env.PLEDGES.put('pledge:' + orderId, JSON.stringify({
+      email, orderId, campaignSlug, amount: 700, subtotal: 700, pledgeStatus: 'payment_failed', charged: false
+    }));
+    await env.PLEDGES.put('stats:sunder', JSON.stringify({ campaignSlug, pledgedAmount: 600000, pledgeCount: 2 }));
+    global.fetch = vi.fn(async () => jsonResponse({ campaigns: [{ ...singleTierCampaignFixture, goal_deadline: '2020-01-01' }] }));
+    mockStripeClient.paymentIntents.create.mockResolvedValueOnce({
+      id: 'pi_retry', status: 'succeeded', latest_charge: { id: 'ch_retry', calculated_statement_descriptor: 'DUST WAVE* SUNDER' }
+    });
+    const res = await worker.fetch(new Request('https://pool.test/webhooks/stripe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': 'sig_test' },
+      body: JSON.stringify({ id: 'evt_retry', type: 'checkout.session.completed', livemode: false, data: { object: {
+        mode: 'setup', setup_intent: 'seti_retry', customer: 'cus_123', customer_email: email,
+        metadata: { orderId, campaignSlug, isPaymentUpdate: 'true', statement_descriptor_suffix: 'BAD' }
+      } } })
+    }), env, { waitUntil: () => {} });
+    expect(res.status).toBe(200);
+    expect(mockStripeClient.paymentIntents.create.mock.calls[0]?.[0]).toMatchObject({ amount: 700, statement_descriptor_suffix: 'SUNDER' });
+    expect(mockSendChargeSuccessEmail.mock.calls[0]?.[1]).toMatchObject({ statementName: 'DUST WAVE* SUNDER' });
+  });
 
   it.each(['hosted', 'manage'])('blocks old card links and only books a verified %s payment once with one durable receipt', async channel => {
     const env = createEnv({ EMAIL_OUTBOX_ENABLED: 'true', ...(channel === 'manage' ? {

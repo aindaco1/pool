@@ -1224,10 +1224,14 @@ function renderAmountBreakdown(env, { subtotal = 0, tax = 0, taxDetails = null, 
   `.trim();
 }
 
+function cardStatementNote(t, name) {
+  return name ? `<p>${escapeHtml(t('common.card_statement', 'Your card statement may include %{name}.', { name }))}</p>` : '';
+}
+
 /**
  * Send supporter confirmation email after successful pledge
  */
-export async function sendSupporterEmail(env, { email, campaignSlug, campaignTitle, subtotal, tax = 0, taxDetails = null, shipping = 0, tipAmount = 0, tipPercent = 0, token, instagramUrl, pledgeItems, hasDecisions, preferredLang }) {
+export async function sendSupporterEmail(env, { email, campaignSlug, campaignTitle, statementName, subtotal, tax = 0, taxDetails = null, shipping = 0, tipAmount = 0, tipPercent = 0, token, instagramUrl, pledgeItems, hasDecisions, preferredLang }) {
   configureEmailLogging(env);
   const { t } = await getEmailTranslator(env, preferredLang);
   const theme = getEmailTheme(env);
@@ -1263,6 +1267,7 @@ export async function sendSupporterEmail(env, { email, campaignSlug, campaignTit
     <p style="margin: 12px 0 0 0; color: ${theme.mutedTextColor}; font-size: 14px;">
       <strong>${escapeHtml(t('common.remember', 'Remember:'))}</strong> ${escapeHtml(t('supporter.card_saved_notice', "Your card is saved but won't be charged unless this campaign reaches its goal."))}
     </p>
+    ${cardStatementNote(t, statementName)}
   </div>
   
   <div style="margin-bottom: 32px;">
@@ -1483,7 +1488,7 @@ export async function sendPaymentRecoveryEmail(env, pledge) {
 /**
  * Send charge success email after campaign settlement
  */
-export async function sendChargeSuccessEmail(env, { email, campaignSlug, campaignTitle, subtotal, tax, taxDetails = null, shipping = 0, tipAmount = 0, tipPercent = 0, amount, token, pledgeItems, hasDecisions, preferredLang }) {
+export async function sendChargeSuccessEmail(env, { email, campaignSlug, campaignTitle, statementName, subtotal, tax, taxDetails = null, shipping = 0, tipAmount = 0, tipPercent = 0, amount, token, pledgeItems, hasDecisions, preferredLang }) {
   configureEmailLogging(env);
   const { t } = await getEmailTranslator(env, preferredLang);
   const theme = getEmailTheme(env);
@@ -1520,6 +1525,7 @@ export async function sendChargeSuccessEmail(env, { email, campaignSlug, campaig
   </div>
   
   <p>${escapeHtml(t('charge_success.success_body', 'Your pledge has been successfully charged. Thank you for helping make this project happen!'))}</p>
+  ${cardStatementNote(t, statementName)}
   
   <div style="margin-bottom: 32px;">
     ${hasDecisions !== false ? `<div style="margin-bottom: 12px;">

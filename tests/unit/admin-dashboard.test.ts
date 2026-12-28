@@ -2527,7 +2527,7 @@ campaign_add_ons:
     ]));
     expect(body.campaigns[0]).toMatchObject({ title: 'Hand Relations' });
     const campaignRows = body.campaigns[0].rows;
-    expect(campaignRows.slice(0, 28).map((row: { label: string }) => row.label)).toEqual([
+    expect(campaignRows.slice(0, 29).map((row: { label: string }) => row.label)).toEqual([
       'Title',
       'Creator name',
       'Short blurb',
@@ -2541,6 +2541,7 @@ campaign_add_ons:
       'Goal deadline',
       'Goal amount',
       'Charged',
+      'Card statement name',
       'Test campaign',
       'State',
       'Single tier mode',
@@ -5296,7 +5297,7 @@ diary:
     global.fetch = vi.fn(async (input, init) => {
       const url = new URL(String(input));
       if (url.pathname === '/api/campaigns.json') return jsonResponse({ campaigns: [
-        { ...campaignFixture, slug, goal_amount: 1, goal_deadline: '2020-02-01', tiers: [] }
+        { ...campaignFixture, slug, goal_amount: 1, goal_deadline: '2020-02-01', tiers: [], statement_descriptor_suffix: 'HAND' }
       ] });
       if (url.hostname !== 'api.stripe.com') throw Error('Unexpected network request');
       if (url.pathname.endsWith('/cs_only/expire')) {
@@ -5314,6 +5315,8 @@ diary:
         expect(body.get('mode')).toBe('payment');
         expect(body.get('line_items[0][price_data][unit_amount]')).toBe('8489');
         expect(body.get('payment_intent_data[metadata][orderIds]')).toBe('original');
+        expect(body.get('payment_intent_data[statement_descriptor_suffix]')).toBe('HAND');
+        expect(body.has('payment_intent_data[statement_descriptor]')).toBe(false);
         creations.push(new Headers(init.headers).get('Idempotency-Key') || '');
         if (body.get('ui_mode') === 'custom') {
           expect(session.status).toBe('expired');
@@ -7467,6 +7470,44 @@ Preserved Markdown body.
     });
     return { env, session, files, source, writes, request, save, fail: () => { failWrites = true; } };
   }
+
+  it('validates a card name against the shared prefix and publishes only the saved suffix', async () => {
+    const w = await workspace(true, 'creator@example.com');
+    const path = 'statement_descriptor_suffix';
+    const campaignSlug = 'hand-relations';
+    const settings = () => w.request(undefined, '/admin/settings?working=true');
+    const fallback = await settings();
+    expect(fallback.body.cardStatement).toMatchObject({ prefix: '', maxLength: 10, fallback: 'THE POOL' });
+    Object.assign(w.env, { STRIPE_SECRET_KEY_TEST: 'sk_test_fixture' });
+    const repo = global.fetch;
+    const account = vi.fn(async (_input: unknown, _init?: RequestInit) => jsonResponse({ email: 'private@stripe.test', settings: {
+      card_payments: { statement_descriptor_prefix: 'DUST WAVE' }, payments: { statement_descriptor: 'DUST WAVE FILMS' }
+    } }));
+    global.fetch = vi.fn((input, init) => String(input) === 'https://api.stripe.com/v1/account'
+      ? account(input, init) : repo(input, init)) as typeof fetch;
+    const initial = await settings();
+    expect(initial.body.cardStatement).toMatchObject({ prefix: 'DUST WAVE', maxLength: 11 });
+    expect(JSON.stringify(initial.body)).not.toMatch(/private@stripe|sk_test_fixture/);
+    expect(initial.headers.get('cache-control')).toContain('no-store');
+    const revision = initial.body.campaigns[0].workingCopy.baseRevision;
+    const change = (value: unknown) => w.save(revision, [{ path, campaignSlug, value }]);
+    for (const value of ['123-4', 'FILM*', 'HAND RELATIONS', 'a\nb', '<film>', ['film']]) {
+      expect((await change(value)).status).toBe(422);
+    }
+    expect(w.writes).toEqual([]);
+    const saved = await change('  hand-pool 1 ');
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(w.files.get('_campaigns/hand-relations.md')!.content).toBe(w.source);
+    const rows = (await settings()).body.campaigns[0].rows;
+    expect(rows.find((row: any) => row.path === path)).toMatchObject({ rawValue: 'HAND-POOL 1', input: 'card-statement' });
+    const publish = (baseRevision: string) => w.request({ campaignSlug, baseRevision, intent: 'publish' });
+    expect((await publish(saved.body.baseRevision)).status).toBe(200);
+    expect(w.files.get('_campaigns/hand-relations.md')!.content).toContain('statement_descriptor_suffix: "HAND-POOL 1"');
+    const cleared = await w.save(saved.body.baseRevision, [{ path, campaignSlug, value: '' }]);
+    expect((await publish(cleared.body.baseRevision)).status).toBe(200);
+    expect(w.files.get('_campaigns/hand-relations.md')!.content).toContain('statement_descriptor_suffix: ""');
+    expect(account.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true);
+  });
 
   it('uses exact listed blobs and still reads a draft changed since Worker deployment', async () => {
     const w = await workspace();

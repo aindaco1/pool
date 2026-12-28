@@ -143,6 +143,7 @@ Sent after a setup-mode Stripe checkout session is confirmed and the Worker pers
 Includes:
 
 - campaign title and pledge items
+- expected card statement suffix for this campaign, when available
 - subtotal, tip, tax, shipping, and total where applicable
 - Manage Pledge magic link
 - supporter community link when the campaign has decisions
@@ -198,6 +199,7 @@ Sent when settlement successfully charges a pledge.
 Includes:
 
 - final amount charged
+- card statement text calculated by Stripe, or the returned suffix when available
 - campaign/tier breakdown
 - tax, shipping, and tip where applicable
 
