@@ -146,7 +146,7 @@ stretch_goals:
     status: "unlocked"
   - threshold: 6000
     title: "DEFCON 2"
-    description: "We are moments away from potential nuclear war. Man your posts, because if this stretch goal is reached, we are going to approach this production with more resources than previously thought possible."
+    description: "We are moments away from potential nuclear war. Man your posts, because if this stretch goal is reached, we are going to approach this production with more resources than what we imagined was possible."
     status: "locked"
   - threshold: 5500
     title: "DEFCON 3"
@@ -156,7 +156,7 @@ ongoing_items: []
 diary: []
 decisions: []
 _pool_draft_base_hash: "923e6f512429c6eae28888afa9431d83431ae88f4d10c4a274e4d00ff3c6a0df"
-_pool_draft_saved_at: "2026-12-28T21:15:22.965Z"
+_pool_draft_saved_at: "2026-12-28T21:15:57.774Z"
 instagram: "https://www.instagram.com/a.m._cinematics_/"
 campaign_background: "/assets/images/campaigns/human-error/background-20261014-064707-75f442a0.png"
 progress_background: "/assets/images/campaigns/human-error/progress-20261014-011629-4e76a7ed.png"
