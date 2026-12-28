@@ -462,7 +462,11 @@ When the merge gate or local security suite uses the placeholder `STRIPE_SECRET_
 
 For local work, prefer `./scripts/dev.sh --podman`. It starts Jekyll and the Worker in rootless Podman containers while preserving the same ports and local Wrangler state.
 
-[`_config.local.yml`](../_config.local.yml) is an override-only layer, not a second base config. When you change or add fork-facing settings, prefer [`_config.yml`](../_config.yml) unless the value differs only on your local machine.
+Keep fork settings in [`_config.yml`](../_config.yml) and machine-specific
+overrides in the ignored `_config.local.yml`. On a clean checkout the
+[pre-merge script](../scripts/pre-merge-regression.sh) copies
+[`_config.test.yml`](../_config.test.yml) into that location temporarily.
+It removes the copy on cleanup and leaves an existing local file in place.
 
 The browser helper scripts support the same mode:
 

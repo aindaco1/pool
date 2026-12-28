@@ -13,7 +13,7 @@ Provider-specific setup lives in separate runbooks: use [PAYMENT_PROCESSOR.md](.
 For most forks, the main customization files are:
 
 - [`_config.yml`](../_config.yml)
-- [`_config.local.yml`](../_config.local.yml)
+- `_config.local.yml` for local overrides (see the [localhost example](../_config.test.yml))
 - [`worker/wrangler.toml`](../worker/wrangler.toml)
 
 Use `./scripts/dev.sh --podman` for local verification after config changes.
@@ -28,7 +28,11 @@ For normal operator edits, use the private admin dashboard at `/admin/` or `/es/
 - **Settings -> Users** is runtime-only and saves directly to Worker KV at `admin-users:v1`; it does not publish to GitHub.
 - **Secrets & credentials** is read-only status. Secret values still belong in Worker secrets, GitHub repository secrets, or ignored local env files.
 
-Treat [`_config.local.yml`](../_config.local.yml) as an override-only file. Keep canonical fork settings in [`_config.yml`](../_config.yml), and use the local file only for things that differ on your machine, like localhost URLs or local-only campaign visibility.
+Git ignores `_config.local.yml`. Keep shared fork settings in
+[`_config.yml`](../_config.yml). Use the local file for localhost URLs
+and test campaign visibility. Put provider credentials in
+[`worker/.dev.vars` via the development setup](CONTRIBUTING.md#development-setup).
+Jekyll settings can reach the browser.
 
 The normal local path is localhost-based:
 

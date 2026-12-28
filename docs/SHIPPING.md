@@ -393,10 +393,10 @@ Do **not** commit the USPS client secret into Jekyll config.
 
 For a normal production-style local setup, the minimum values this repo needs are:
 
-- [`_config.yml`](../_config.yml) or [`_config.local.yml`](../_config.local.yml)
+- [`_config.yml`](../_config.yml) or the local override `_config.local.yml`
   - `shipping.usps.enabled: true`
   - `shipping.usps.client_id: "<your Consumer Key>"`
-- [`worker/.dev.vars`](../worker/.dev.vars)
+- `worker/.dev.vars` (ignored by Git, see the [example](../worker/.dev.vars.example))
   - `USPS_CLIENT_SECRET=<your Consumer Secret>`
 
 If you want to test against USPS TEM with the same production credentials USPS describes, also set:
@@ -408,7 +408,7 @@ If you want to test against USPS TEM with the same production credentials USPS d
 For local testing:
 
 - set `shipping.usps.client_id` in [`_config.yml`](../_config.yml) or your local override path
-- set `USPS_CLIENT_SECRET=...` in [`worker/.dev.vars`](../worker/.dev.vars)
+- set `USPS_CLIENT_SECRET=...` in `worker/.dev.vars`
 - run:
 
 ```bash
