@@ -7394,7 +7394,10 @@ tiers:
 describe('saved campaign working copies', () => {
   async function workspace(published = true, email = 'admin@example.com') {
     const env = { ...createEnv(), GITHUB_TOKEN: 'github-test', GITHUB_OWNER: 'owner', GITHUB_REPO: 'working-copy-test', CAMPAIGN_PREVIEW_SECRET: 'preview-test' };
-    env.PLEDGES.store.set('admin-users:v1', JSON.stringify({ users: [{ email: 'creator@example.com', role: 'campaign_user', campaigns: ['hand-relations'] }] }));
+    env.PLEDGES.store.set('admin-users:v1', JSON.stringify({ users: [
+      { email: 'admin@example.com', role: 'super_admin' },
+      { email: 'creator@example.com', role: 'campaign_user', campaigns: ['hand-relations'] }
+    ] }));
     const session = await signInAdmin(env, email);
     const files = new Map<string, { content: string; sha: string }>();
     const source = `---
