@@ -366,33 +366,10 @@ async function resolveAdminUser(env, email, storedList) {
   if (!isValidEmail(normalizedEmail)) return null;
 
   const storedUsers = storedList === undefined ? await getStoredAdminUsers(env) : storedList;
-  if (storedUsers?.length) {
-    const storedUser = storedUsers.find((user) => user.email === normalizedEmail);
-    if (storedUser) return storedUser;
-    if (getAdminBootstrapEmails(env).includes(normalizedEmail)) {
-      return {
-        email: normalizedEmail,
-        role: 'super_admin',
-        campaignSlugs: [],
-        source: 'bootstrap'
-      };
-    }
-    return null;
-  }
-
-  const configuredUsers = getConfiguredAdminUsers(env);
-  if (configuredUsers.length) {
-    const configuredUser = configuredUsers.find((user) => user.email === normalizedEmail);
-    if (configuredUser) return configuredUser;
-    if (getAdminBootstrapEmails(env).includes(normalizedEmail)) {
-      return {
-        email: normalizedEmail,
-        role: 'super_admin',
-        campaignSlugs: [],
-        source: 'bootstrap'
-      };
-    }
-    return null;
+  // Once a directory exists, removing an address must revoke recovery access too.
+  const directory = storedUsers?.length ? storedUsers : getConfiguredAdminUsers(env);
+  if (directory.length) {
+    return directory.find((user) => user.email === normalizedEmail) || null;
   }
 
   const storedUser = await getStoredAdminUser(env, normalizedEmail);
