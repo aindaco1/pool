@@ -87,16 +87,7 @@ admin:
   # Optional Cloudflare Turnstile site key for the admin sign-in challenge.
   # Keep the matching secret key in Worker secrets as TURNSTILE_SECRET_KEY.
   turnstile_site_key: "0x4AAAAAADWvXKd12BE4fhQL"
-  # Seed/recovery dashboard users mirrored into ADMIN_USERS_JSON. Runtime edits
-  # made from the dashboard are stored in Worker KV at admin-users:v1.
-  users:
-    - name: Alonso
-      email: alonso@dustwave.xyz
-      role: super_admin
-      campaigns: []
-  # Local-only bootstrap super admins belong in ignored `worker/.dev.vars` as
-  # ADMIN_BOOTSTRAP_EMAILS so forks can choose their own local sign-in email
-  # without editing committed config.
+  # Manage users in private Worker KV. Keep ADMIN_BOOTSTRAP_EMAILS in Worker secrets.
   local_test_campaigns:
     - hand-relations
     - smoke-editable

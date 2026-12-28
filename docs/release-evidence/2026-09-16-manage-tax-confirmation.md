@@ -2,9 +2,8 @@
 
 ## Findings and change
 
-The reported confirmation showed $184.57: $156.00 subtotal, $23.40 tip,
-$0.00 tax, and $5.17 shipping. The page showed $196.47 with $11.90 estimated
-tax. Two defects combined:
+The pledge page and confirmation dialog disagreed about tax and the total.
+Two defects combined.
 
 - The page used `taxQuote.taxCents || newTax`, replacing a quoted zero with
   its local estimate. The modal retained zero. Related rate fallbacks treated
@@ -22,16 +21,9 @@ to four decimal places. Accepted historical totals and quote history are preserv
 
 ## Address-specific rate verification
 
-A live EDAC lookup for the supporter-supplied address returned location `29-504`
-and a 7.5625% rate (`nm_grt_api_intuit`). The published
-[July 2026–June 2027 New Mexico GRT dataset](https://rgis.unm.edu/rgis6/dataset.html?uuid=9c374cf7-70a3-434d-af2a-a7f84547315b),
-linked by the [New Mexico Taxation and Revenue Department](https://www.tax.newmexico.gov/businesses/geographic-information-system-gis/data-download/),
-independently lists Corrales, Sandoval County, location `29-504`, at 7.5625%.
-The downloaded dataset's CSV row was checked directly.
-
-Under the existing taxable-subtotal contract, $156.00 × 7.5625% rounds to
-$11.80 tax. With $23.40 tip and $5.17 shipping, the preview total is $196.37.
-No personal street address, management token, or order identifier is recorded here.
+A live EDAC lookup agreed with the jurisdiction and rate in the published
+New Mexico GRT dataset.
+The team verified the rounded tax and total privately.
 
 ## Regression verification
 
@@ -44,7 +36,7 @@ wrong source/rate. They pass with the fix. Synthetic fixture addresses are used.
   fields, historical-only fallback, and invalid billing fallback. It verifies
   canonical persisted tax and retained original history.
 - English/Spanish browser cases compare page and modal totals at zero tax,
-  7.625%, and 7.5625%, verify the complete outgoing destination, and preserve
+  provider and fallback rates, verify the complete outgoing destination, and preserve
   the exact four-decimal label. No modification is sent by preview checks.
 - Display regressions cover zero-rate fallbacks, malformed quote amounts,
   cached reuse, and responses arriving after a newer edit.
@@ -90,15 +82,13 @@ silently used the configured 7.625% fallback (`nm_grt_fallback_flat`).
 An isolated remote Worker using the production compatibility date and flags
 reproduced that exact exception. Tax Core 0.3.1 switches to `redirect: 'manual'`
 and explicitly rejects every 3xx response before reading a body or following
-the redirect. The same remote Worker then returned the EDAC 7.5625% rate and
-location `29-504` for the supplied address. The probe uses no production
-bindings and persists no pledge data.
+the redirect. The isolated Worker then returned the expected rate and
+jurisdiction without production bindings or stored pledge data.
 
 Provider regressions reproduce Cloudflare's supported redirect modes and reject
 300–399 responses without following them or exposing request credentials.
-A Pool adapter regression checks that the $156 subtotal returns $11.80 tax
-through the live provider path, rather than $11.90 through the configured
-fallback. Platform's security, dependency, package, and recipe checks passed.
+The adapter regression distinguishes a live provider response from a fallback.
+Platform's security, dependency, package, and recipe checks passed.
 
 Pool pins Platform 0.39.1 / Tax Core 0.3.1 at `51f552d02fe0f888ffdefcc556a4059067f0f3d4`.
 The prior independent rollback pin is
@@ -117,16 +107,7 @@ defect. Other consumers retain their existing immutable pins.
   passed. The final focused Pool suites passed 155 tests.
 - [Deploy Production](https://github.com/aindaco1/pool/actions/runs/35149305374)
   successfully deployed that exact revision to the Worker and GitHub Pages.
-  Worker version: `a7ef698c-b74b-4eee-8479-7a3068c371db`. Public admin security
-  policy and the 18-URL crawl audit passed.
-- A production `POST /tax/quote` for the supplied address returned HTTP 200,
-  `nm_grt_api_intuit`, location `29-504`, rate `0.075625`, and `taxCents: 1180`.
-  The response retained `private, no-store, max-age=0` cache policy.
-- A fresh production browser recreated the original two-sticker selection:
-  $150.00 tier + $6.00 add-ons = $156.00 subtotal, $23.40 tip, $11.80 tax,
-  $5.17 shipping, and $196.37 total. The page and confirmation modal both
-  showed those values and the exact 7.5625% label. The modal was visually
-  inspected and left open for the supporter; Confirm Changes was not clicked.
-- Read-only production storage verification retained the original active,
-  uncharged pledge at $175.50, with no saved platform add-ons. No pledge update
-  or payment was performed by this verification.
+  The public admin security policy and crawl audit passed.
+- A production `POST /tax/quote` returned HTTP 200 and retained private,
+  non-cacheable response headers. The preview and confirmation totals matched.
+  Read-only verification confirmed no pledge update or payment.

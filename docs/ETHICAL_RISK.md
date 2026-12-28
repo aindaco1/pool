@@ -116,3 +116,13 @@ passed the admin tests covering preservation of existing unassigned users and
 rejection of new unassigned users. See the [original deployment evidence](./release-evidence/2026-09-09-admin-user-preservation.md).
 
 Saving users preserves a previously unassigned campaign account without granting campaign access. The exception comes only from stored users; browser-supplied allowlists cannot create unassigned accounts or strip an existing assignment. Super-admin, CSRF, and per-campaign authorization remain authoritative. No notification is resent for an unchanged existing user, and Store membership remains in its separate key.
+
+## Private admin configuration review
+
+The privacy risks are exposing operator identities and granting recovery
+access to the wrong account. Production releases require a Worker secret
+and reject public admin entries. The active directory remains authoritative.
+Verify the authorized recovery mailbox privately and compare directory roles
+and assignments across the release. Keep evidence to pass/fail outcomes.
+No change to magic links, sessions, authorization, payments or email delivery.
+The deploying operator owns the remaining risk of a stale recovery list.
