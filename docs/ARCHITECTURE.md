@@ -4,6 +4,67 @@ This guide is for contributors tracing how The Pool's site, Worker, providers,
 and repository state fit together. Endpoint contracts live in
 [Worker API](WORKER_API.md); provider operations live in the linked runbooks.
 
+## System map
+
+Follow a tier from the editor to settlement. A creator can save a revision,
+a supporter can save a card, and a campaign can reach its goal at different
+times. Check the record for the event you need to verify.
+
+```mermaid
+flowchart TB
+    Admin["Private dashboard"] -->|save| Draft["_campaign_drafts"]
+    Draft -->|publish after revision check| Git["_campaigns and repository settings"]
+    Git --> Build["Jekyll, Liquid and Sass"]
+    Build --> Pages["GitHub Pages"]
+    Pages --> Browser["Supporter cart"]
+    Pages -->|campaigns.json| Worker["Cloudflare Worker"]
+    Browser -->|checkout| Worker
+    Worker -->|serialize critical changes| Coord["Durable Objects"]
+    Worker -->|save pledge and projections| KV["PLEDGES KV"]
+    Worker -->|card setup, later charge| Stripe
+    Stripe -->|signed events| Worker
+    Cron["Scheduled handler"] --> Worker
+    Worker -->|email outbox| Resend
+```
+
+### Verify a published campaign
+
+1. **Find the revision.** A dashboard save creates a working copy.
+   [Publish](DASHBOARD.md#saving-and-publishing) checks that the public source
+   still agrees with its base before promoting the authoring fields. A conflict
+   requires comparing edits. Preserve the local recovery copy.
+2. **Check the Pages artifact.** After a [local build](CONTRIBUTING.md#development-setup),
+   inspect the public feed from the repository root. The command prints only
+   the public slug, lifecycle state and source identifier.
+
+   ```bash
+   node --input-type=module <<'JS'
+   import { readFileSync } from 'node:fs';
+   const { campaigns } = JSON.parse(readFileSync('_site/api/campaigns.json', 'utf8'));
+   console.table(campaigns.map(({ slug, state, source_blob_sha }) =>
+     ({ slug, state, source_blob_sha })));
+   JS
+   ```
+
+   Replace `SLUG` with the campaign slug. Compare `source_blob_sha` with
+   `git hash-object "_campaigns/SLUG.md"` for
+   the corresponding file at the revision you built. The [Jekyll hook](../_plugins/campaign_source_revision.rb)
+   identifies the **file contents**. The Actions run identifies the **repository
+   commit**. The two identifiers answer different questions.
+
+3. **Check the reader.** [Campaign loading](../worker/src/campaigns.js) reads
+   `SITE_BASE/api/campaigns.json`. Each Worker isolate can reuse its copy for
+   60 seconds and can keep the last copy on a failed fetch. Inspect a failed
+   upstream read before assuming a deploy will fix the problem.
+
+Wrangler runs [build-entry.mjs](../worker/build-entry.mjs) to assemble a
+bounded set of source blobs for the private editor and re-export the Worker
+and coordinators from [src/index.js](../worker/src/index.js). This helper
+does not publish drafts or provide the public campaign feed. Worker settings
+take a separate path through [configuration sync](../scripts/sync-worker-config.rb)
+and [Wrangler](../worker/wrangler.toml). Check [both release paths](DEPLOYMENT.md#verify-a-release)
+after changing shared settings.
+
 ## Ownership and Sources of Truth
 
 | Boundary | Owner |
@@ -86,7 +147,8 @@ pledge flags alone do not establish that a charge can safely be retried.
 | Per-campaign Durable Objects | Reservation/claim serialization and settlement locks |
 | `VOTES` | Supporter decisions, keyed by campaign, decision, and email so multiple pledges do not grant extra votes |
 | `RATELIMIT` | Required abuse-protection counters |
-| Admin users, drafts, preview access, and mail/job markers | Runtime state with feature-specific scope and retention |
+| Admin users, temporary editor recovery records, preview access and mail/job markers | Runtime state with feature-specific scope and retention |
+| Saved campaign Markdown | Git working copy in `_campaign_drafts/` until publication |
 
 The [payment data model](PAYMENT_PROCESSOR.md#data-model) owns pledge fields,
 item units, history semantics, and Stripe financial metadata.

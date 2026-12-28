@@ -7,7 +7,27 @@ the architecture and component guides. The handlers in
 [`worker/src/routes/`](../worker/src/routes/) are authoritative; this is a guide
 to the documented integration routes, not a generated inventory of every handler.
 
-### Campaign working copies
+## Troubleshoot a pledge
+
+Use a redacted order reference, campaign slug, environment and timestamp.
+Keep bearer tokens, complete management links, email addresses, secrets and
+provider payloads out of reports. The [payment guide](PAYMENT_PROCESSOR.md)
+owns reconciliation and recovery operations.
+
+| Symptom | Check first | What to do with the result |
+| --- | --- | --- |
+| Supporter saved a card but sees no pledge | Compare the checkout summary with verified completion and the stored campaign pledge. | A card setup alone does not establish persistence. Use the existing status/recovery path before considering another checkout. |
+| One checkout has several campaign records | Match each record to the selected campaign and order. | Multiple campaigns settle independently. Check the campaign and provider evidence before identifying a duplicate. |
+| A limited tier looks available but checkout refuses it | Compare the exact tier with coordinator reservations and the public inventory projection. | A cached count can lag. Never edit KV to force a claim. |
+| Totals differ between the cart and campaign progress | Compare the campaign share, platform add-ons, tip, shipping and tax. | Follow [money and inventory](ARCHITECTURE.md#money-and-inventory). Inspect `coverage`, `dataVersion` and `sourceUpdatedAt` for a regional tax fallback. |
+| A funded campaign has a pending or failed payment | Check the platform-local deadline, settlement lock, saved attempt and matching Stripe outcome. | Resolve an unknown payment before retrying. A missing email or stale report cannot establish a failed charge. |
+| A confirmed pledge has no receipt | Inspect the [email outbox](EMAIL.md), retry state and suppression rules. | Recover the message independently of the pledge and charge. |
+
+For a local reproduction, start with the [focused tests](TESTING.md#choose-a-test-by-change).
+For production, separate diagnosis from actions that can reserve stock, charge
+a card, send mail or publish content.
+
+## Campaign working copies
 
 `GET /admin/campaigns/draft?campaignSlug=<slug>` returns the editable content and
 `baseRevision`, `hasWorkingCopy`, `isPublished`, `hasUnpublishedChanges`, `savedAt`,

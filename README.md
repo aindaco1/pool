@@ -40,12 +40,23 @@ revisions. Pool retains its product models, routes, storage, content,
 localization, credentials, provider policy, deployment, and rollback.
 See [Architecture](docs/ARCHITECTURE.md) for ownership and lifecycle details.
 
+### Follow a change through The Pool
+
+| Task | Start here |
+| --- | --- |
+| Find what a creator saved and what a supporter can see | [System map](docs/ARCHITECTURE.md#system-map) and [campaign publication check](docs/ARCHITECTURE.md#verify-a-published-campaign) |
+| Explain a card setup, pending pledge or delayed charge | [Pledge lifecycle](docs/ARCHITECTURE.md#campaign-and-pledge-lifecycle) and [supporter troubleshooting](docs/WORKER_API.md#troubleshoot-a-pledge) |
+| Check a price, inventory count or funding total | [Money and inventory](docs/ARCHITECTURE.md#money-and-inventory) and [tax estimates](docs/TAX_CALCULATOR.md) |
+| Test a specific code path | [Focused checks](docs/TESTING.md#choose-a-test-by-change) |
+| Identify which site and Worker revisions are live | [Release verification](docs/DEPLOYMENT.md#verify-a-release) |
+
 ## Quick Start
 
 Run from the repository root with the Node version in [.nvmrc](.nvmrc) and Podman:
 
 ```bash
 git submodule update --init --recursive
+npm ci
 npm run setup:deploy -- --mode=local
 npm run podman:doctor
 ./scripts/dev.sh --podman
@@ -58,7 +69,7 @@ platform support, containers, and troubleshooting.
 fallback, development patterns, and the contribution workflow.
 
 Canonical fork settings live in [_config.yml](_config.yml).
-[_config.local.yml](_config.local.yml) contains machine-local overrides;
+`_config.local.yml` contains machine-local overrides.
 Worker credentials belong in ignored `worker/.dev.vars` locally and in
 Cloudflare Worker secrets when deployed. Follow
 [Customization](docs/CUSTOMIZATION.md) and the provider runbooks linked there.
@@ -74,8 +85,8 @@ npm run test:premerge
 [Testing](docs/TESTING.md) covers suites and local verification;
 [Merge Smoke](docs/MERGE_SMOKE_CHECKLIST.md) owns operator sign-off.
 
-Pushing reviewed changes to `main` refreshes GitHub Pages. Worker releases use
-the manually dispatched **Deploy Production** workflow, which deploys both
+Merging to `main` refreshes GitHub Pages unless only campaign drafts changed.
+The manual **Deploy Production** workflow releases both
 services from the selected revision. Follow [Deployment](docs/DEPLOYMENT.md)
 for setup, credentials, release steps, and post-deploy checks.
 

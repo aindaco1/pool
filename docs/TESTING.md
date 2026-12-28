@@ -101,6 +101,25 @@ timeout after printing its phase summary.
 
 Campaign draft recovery is exercised in `tests/unit/admin-content-draft-recovery.test.ts` and the dashboard browser suite. The checks cover a fresh-page restore against an empty server campaign, Save draft followed by Publish, the real refresh warning, failed or unreadable storage, another tab's changes, delayed responses, staged media, and edits during publication. Keep browser-backup, server-save, and public-version baselines separate. Working-copy regressions also cover all campaign authoring sections, later revisions of published campaigns, live-data isolation, stale public/draft revisions, failed writes, and local compare-and-write concurrency.
 
+## Choose a test by change
+
+Run these from the repository root after [development setup](CONTRIBUTING.md#development-setup).
+They exercise local fixtures. Add [browser coverage](#e2e-tests-playwright) for
+supporter and dashboard behavior, then run `npm run test:premerge` before release.
+
+| Change | Focused command |
+| --- | --- |
+| Working copies and protected preview | `npx vitest run tests/unit/admin-content-draft-recovery.test.ts tests/unit/campaign-preview.test.ts tests/unit/campaign-preview-pages.test.ts` |
+| Launch time, inventory and public counts | `npx vitest run tests/unit/campaign-state.test.ts tests/unit/tier-inventory-do.test.ts tests/unit/live-stats.test.ts` |
+| Checkout and confirmation recovery | `npx vitest run tests/unit/checkout-intent.test.ts tests/unit/stripe-checkout-sidecar.test.ts tests/unit/pledge-result.test.ts` |
+| Shipping, destination and estimated tax | `npx vitest run tests/unit/shipping.test.ts tests/unit/tax.test.ts tests/unit/address-consistency.test.ts` |
+| Pledge changes, settlement and retry safety | `npx vitest run tests/unit/pledge-management.test.ts tests/unit/settlement-do.test.ts tests/unit/settlement.test.ts` |
+| Notification delivery and translated copy | `npx vitest run tests/unit/pledge-notifications.test.ts tests/unit/email-outbox.test.ts tests/unit/i18n-completeness.test.ts` |
+
+For a publishing change compare the [campaign source and generated feed](ARCHITECTURE.md#verify-a-published-campaign).
+For a release, distinguish build results from [deployed evidence](DEPLOYMENT.md#verify-a-release).
+A passing fixture does not confirm live payment, settlement or delivery.
+
 ## Dependency audits
 
 `npm run test:dependencies` audits the root and Worker lockfiles, each with
@@ -443,7 +462,11 @@ When the merge gate or local security suite uses the placeholder `STRIPE_SECRET_
 
 For local work, prefer `./scripts/dev.sh --podman`. It starts Jekyll and the Worker in rootless Podman containers while preserving the same ports and local Wrangler state.
 
-[`_config.local.yml`](../_config.local.yml) is an override-only layer, not a second base config. When you change or add fork-facing settings, prefer [`_config.yml`](../_config.yml) unless the value differs only on your local machine.
+Keep fork settings in [`_config.yml`](../_config.yml) and machine-specific
+overrides in the ignored `_config.local.yml`. On a clean checkout the
+[pre-merge script](../scripts/pre-merge-regression.sh) copies
+[`_config.test.yml`](../_config.test.yml) into that location temporarily.
+It removes the copy on cleanup and leaves an existing local file in place.
 
 The browser helper scripts support the same mode:
 
