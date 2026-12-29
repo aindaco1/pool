@@ -388,6 +388,10 @@ Use `ADMIN_SETTLEMENT_SECRET` for settlement automation when configured. It is n
 
 ### Card statements
 
+Platform Worker Core supplies the card name rules and Stripe prefix read.
+Admin Shell uses the same rules for its live preview. The Pool owns the
+campaign title, platform branding, saved override and settlement snapshot.
+
 The Worker reads the active Stripe account's shortened descriptor from
 `GET /v1/account` for the private campaign editor. When Stripe has no shortened
 descriptor, the preview uses the first 10 characters of the static descriptor.

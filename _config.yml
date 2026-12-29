@@ -377,6 +377,7 @@ sass:
   sass_dir: assets/partials
   load_paths:
     - shared/dust-wave-platform/packages/design-core/styles
+    - shared/dust-wave-platform/packages/admin-shell/src
   style: compressed
 
 collections:
