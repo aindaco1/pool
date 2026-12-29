@@ -1823,7 +1823,9 @@
       if (row.campaignSlug) control.dataset.settingsCampaign = row.campaignSlug;
       control.setAttribute('aria-label', row.label || row.path);
       describeCompositeControl(control, describedById, row.label || row.path);
-      if (row.input === 'currency') {
+      if (row.input === 'card-statement' && currentSettings.cardStatement) {
+        appendCardStatement(parent, control, currentSettings.cardStatement);
+      } else if (row.input === 'currency') {
         var prefix = document.createElement('span');
         prefix.className = 'admin-settings__affix';
         prefix.textContent = '$';
@@ -1845,6 +1847,52 @@
       return;
     }
     parent.textContent = row?.value || '';
+  }
+
+  function appendCardStatement(parent, control, rules) {
+    var pattern = new RegExp(rules.pattern);
+    var preview = document.createElement('output');
+    preview.className = 'admin-settings__statement';
+    preview.id = control.id + '-preview';
+    preview.setAttribute('for', control.id);
+    preview.setAttribute('aria-live', 'polite');
+    var example = document.createElement('span');
+    example.className = 'admin-settings__derived-value';
+    var count = document.createElement('span');
+    var error = document.createElement('span');
+    preview.append(example, count, error);
+    control.autocapitalize = 'characters';
+    control.spellcheck = false;
+    var suggestions = document.createElement('datalist');
+    suggestions.id = control.id + '-suggestions';
+    control.setAttribute('list', suggestions.id);
+    appendDescribedBy(control, preview.id);
+    function update() {
+      var text = control.value.trim();
+      var suffix = text.toUpperCase() || control.placeholder;
+      var message = '';
+      if (text.length > rules.maxLength) message = t('statement_too_long', 'Shorten the card statement name.');
+      else if (text && !pattern.test(text)) message = t('statement_invalid', 'Include a letter. Use only A–Z, numbers, spaces and hyphens.');
+      example.textContent = rules.prefix
+        ? rules.prefix + (suffix ? '* ' + suffix : '')
+        : t('statement_no_prefix', 'Stripe prefix unavailable') + (suffix ? ' · ' + suffix : '');
+      count.textContent = t('statement_count', '%{used} / %{max} characters', { used: (text || suffix).length, max: rules.maxLength });
+      error.textContent = message;
+      error.hidden = !message;
+      control.setCustomValidity(message);
+      control.setAttribute('aria-invalid', String(Boolean(message)));
+    }
+    control.addEventListener('input', update);
+    control.addEventListener('change', update);
+    control.addEventListener('campaign-title', function(event) {
+      var title = event.detail;
+      control.placeholder = window.PoolCampaignCardName(title, rules.fallback, rules.defaultLength);
+      var suggestion = window.PoolCampaignCardName(title, rules.fallback, rules.maxLength);
+      suggestions.replaceChildren();
+      if (suggestion) suggestions.append(new Option(suggestion, suggestion));
+      update();
+    });
+    parent.append(control, suggestions, preview);
   }
 
   function applySettingsVisibleWhenDataset(element, row) {
@@ -4959,6 +5007,7 @@
     var derivedSlug = slugifyTitle(title);
     var panel = campaignSettingsRoot?.querySelector?.('[data-campaign-settings-panel="' + cssEscape(campaignSlug) + '"]');
     if (!(panel instanceof HTMLElement)) return;
+    panel.querySelector('[data-settings-input="card-statement"]')?.dispatchEvent(new CustomEvent('campaign-title', { detail: title }));
     panel.querySelectorAll('[data-settings-derived]').forEach(function(output) {
       if (!(output instanceof HTMLOutputElement)) return;
       var original = String(output.dataset.settingsDerivedOriginal || '').trim();
@@ -9517,6 +9566,13 @@
     var status = campaignStatus || contentStatus;
     if (campaignSavingSlug || contentLoadingCampaignSlug || loadedContentCampaignSlug !== slug || !state) return false;
     if (options?.ifNeeded && state.hasWorkingCopy && !campaignProjectHasChanges()) return true;
+    var root = selectedCampaignSettingsPanel();
+    var statement = root?.querySelector('[data-settings-input="card-statement"]');
+    if (statement && statement.value !== statement.dataset.settingsOriginal && !statement.validity.valid) {
+      selectCampaignSettingsSubtab(root, 'settings');
+      statement.reportValidity();
+      return false;
+    }
     campaignSavingSlug = slug;
     updateDirtyIndicators();
     renderCampaignProgress('saving', t('campaign_saving', 'Saving project...'), { start: true, publish: options?.publish, media: hasPendingContentUploads(contentBlocks) || pendingDiaryContentEditors(selectedCampaignSettingsPanel()).length > 0 });
@@ -9524,7 +9580,6 @@
       syncActiveDiaryContentField();
       var draft = readContentEditorDraft();
       writeContentDraft({ schedulePreview: false });
-      var root = selectedCampaignSettingsPanel();
       await uploadPendingMainContentMedia(draft);
       await uploadPendingDiaryContentMedia(root, status);
       if (hasPendingContentUploads(contentBlocks) || pendingDiaryContentEditors(root).length) {

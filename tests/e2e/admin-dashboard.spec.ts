@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { cardStatementSettings } from '../../worker/src/card-statement.js';
 import { expectNoAxeViolations } from './helpers/accessibility';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -531,6 +532,7 @@ async function routeAdminWorker(page: any, options: { role?: AdminRole } = {}) {
               ].map(withFieldHelp)
             }]
           : [],
+        cardStatement: cardStatementSettings({}, role === 'super_admin' ? 'DUST WAVE' : ''),
         campaigns: [{
           title: 'Hand Relations',
           rows: [
@@ -547,6 +549,7 @@ async function routeAdminWorker(page: any, options: { role?: AdminRole } = {}) {
             { label: 'Goal deadline', value: '2026-02-01', rawValue: '2026-02-01', editable: true, path: 'goal_deadline', type: 'string', input: 'date', layoutGroup: 'campaign-dates', campaignSlug: 'hand-relations' },
             { label: 'Goal amount', value: '25000', rawValue: 25000, editable: true, path: 'goal_amount', type: 'number', input: 'currency', min: 0, step: 1, layoutGroup: 'campaign-goal-charged', campaignSlug: 'hand-relations' },
             { label: 'Charged', value: 'No', layoutGroup: 'campaign-goal-charged' },
+            { label: 'Card statement name', value: '', rawValue: '', editable: true, path: 'statement_descriptor_suffix', type: 'string', input: 'card-statement', campaignSlug: 'hand-relations' },
             { label: 'Test campaign', value: 'No', rawValue: false, editable: true, path: 'test_only', type: 'boolean', input: 'boolean', layoutGroup: 'campaign-test-state', campaignSlug: 'hand-relations' },
             { label: 'State', value: 'live', layoutGroup: 'campaign-test-state' },
             { label: 'Single tier mode', value: 'No', rawValue: false, editable: true, path: 'single_tier_only', type: 'boolean', input: 'boolean', layoutGroup: 'campaign-tier-ongoing', campaignSlug: 'hand-relations' },
@@ -2770,6 +2773,11 @@ test.describe('Admin Dashboard', () => {
     await expect(page.locator('#admin-panel-campaigns')).toBeVisible();
     await expect(page.locator('#admin-inventory-section')).toBeHidden();
 
+    const statement = page.getByRole('combobox', { name: 'Nombre en el estado de cuenta' });
+    await statement.fill('CINE');
+    await expect(page.locator('.admin-settings__statement')).toContainText('Prefijo de Stripe no disponible · CINE');
+    await expect(page.locator('.admin-settings__statement')).toContainText('4 / 10 caracteres');
+    await statement.clear();
     await page.locator('[data-campaign-settings-panel="hand-relations"] [data-campaign-settings-subtab="diary"]').click();
     const diaryPhase = page.locator('[data-settings-path="diary"][data-settings-campaign="hand-relations"] select[data-collection-field="phase"]').first();
     await expect(diaryPhase.locator('option')).toHaveText(['Lanzamiento', 'Recaudación', 'Producción', 'Postproducción', 'Cumplimiento']);
@@ -3483,6 +3491,45 @@ test.describe('Admin Dashboard', () => {
     await expect.poll(() => calls.abandonedSuppression.map(call => call.body.email))
       .toEqual(['first@example.com', 'second@example.com']);
     await expect(page.locator('.admin-marketing__suppression-email-list .admin-items__item')).toHaveCount(0);
+  });
+
+  test('previews and counts the editable card suffix and rejects invalid saves', async ({ page }) => {
+    const calls = await signInWithMagicToken(page);
+    await selectAdminSection(page, 'Campaigns');
+    const field = page.getByRole('combobox', { name: 'Card statement name', exact: true });
+    const preview = page.locator('.admin-settings__statement');
+    const title = page.locator('[data-settings-path="title"][data-settings-campaign="hand-relations"]');
+    await expect(field).toHaveValue('');
+    await expect(preview).toContainText('DUST WAVE* HANDRELATI');
+    await expect(preview).toContainText('10 / 11 characters');
+    await title.fill('Tubers');
+    await expect(field).toHaveAttribute('placeholder', 'TUBERSPOOL');
+    await expect(preview).toContainText('DUST WAVE* TUBERSPOOL');
+    await expect(page.locator('datalist[id$="-suggestions"] option')).toHaveAttribute('value', 'TUBERS-POOL');
+    await field.fill('TUBERS-POOL');
+    await title.fill('El Río');
+    await expect(preview).toContainText('DUST WAVE* TUBERS-POOL');
+    await field.clear();
+    await expect(preview).toContainText('DUST WAVE* ELRIO-POOL');
+    await title.fill('Hand Relations');
+    await field.fill('123*');
+    await expect(preview).toContainText('Include a letter');
+    await field.fill('HAND RELATIONS');
+    await expect(preview).toContainText('14 / 11 characters');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await page.locator('#admin-campaign-save').click();
+    await expect(field).toBeFocused();
+    expect(calls.projectSave).toHaveLength(0);
+    await field.fill('hand-pool 1');
+    await expect(preview).toContainText('DUST WAVE* HAND-POOL 1');
+    await expect(preview).toContainText('11 / 11 characters');
+    await expect(field).toHaveAttribute('aria-invalid', 'false');
+    await page.locator('#admin-campaign-save').click();
+    await expect.poll(() => calls.projectSave.length).toBe(1);
+    expect(calls.projectSave[0].changes).toContainEqual(expect.objectContaining({
+      campaignSlug: 'hand-relations', path: 'statement_descriptor_suffix', value: 'hand-pool 1'
+    }));
+    expect(calls.projectPublish).toHaveLength(0);
   });
 
   test('saves assigned campaign runner opt-outs before publishing them', async ({ page }) => {

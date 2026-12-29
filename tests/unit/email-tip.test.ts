@@ -53,6 +53,7 @@ describe('supporter email tip breakdowns', () => {
     await sendSupporterEmail(env, {
       email: 'supporter@example.com',
       campaignSlug: 'sunder',
+      statementName: 'SUNDER',
       campaignTitle: 'sunder',
       subtotal: 3500,
       tax: 276,
@@ -63,6 +64,8 @@ describe('supporter email tip breakdowns', () => {
     });
 
     const payload = getEmailPayload(fetchMock);
+    expect(payload.html).toContain('Your card statement may include SUNDER.');
+    expect(payload.text).toContain('Your card statement may include SUNDER.');
     expect(payload.html).toContain(PLATFORM_TIP_LINE);
     expect(payload.html).toContain('Total (if funded): $42.86');
     expect(payload.from).toBe('The Pool <pledges@pool.test>');
@@ -288,6 +291,7 @@ describe('supporter email tip breakdowns', () => {
     await sendChargeSuccessEmail(env, {
       email: 'supporter@example.com',
       campaignSlug: 'sunder',
+      statementName: 'DUST WAVE* SUNDER',
       campaignTitle: 'sunder',
       subtotal: 3500,
       tax: 276,
@@ -299,6 +303,8 @@ describe('supporter email tip breakdowns', () => {
     });
 
     const payload = getEmailPayload(fetchMock);
+    expect(payload.html).toContain('Your card statement may include DUST WAVE* SUNDER.');
+    expect(payload.text).toContain('Your card statement may include DUST WAVE* SUNDER.');
     expect(payload.html).toContain(PLATFORM_TIP_LINE);
     expect(payload.html).toContain('Amount charged: $42.86');
     expect(payload.from).toBe('The Pool <pledges@pool.test>');

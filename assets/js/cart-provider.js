@@ -3985,6 +3985,7 @@
               <div class="pool-first-party-cart__stripe-region pool-first-party-cart__stripe-region--payment" data-cart-custom-checkout-region="payment" tabindex="-1" role="group" aria-label="${escapeAttribute(getRuntimeMessage('cart.paymentMethod', 'Payment method'))}"></div>
             </div>
             <p class="pool-first-party-cart__note pool-first-party-cart__note--payment-consent">${escapeHtml(getRuntimeMessage('cart.paymentConsent', 'Your card is saved securely. You are charged only if the campaign succeeds.').replace('%{platform}', getPlatformName()))}</p>
+            ${customCheckout.statementNames?.length ? `<p class="pool-first-party-cart__note">${escapeHtml(getRuntimeMessage('cart.cardStatement', 'Your card statement may include %{names}.').replace('%{names}', customCheckout.statementNames.join(', ')))}</p>` : ''}
           </div>
         `;
       } else if (!showPayment && slot.firstElementChild) {
@@ -5675,6 +5676,7 @@
       const existingCustomCheckout = checkoutUiState.customCheckout || {};
       const nextCustomCheckout = {
         ...existingCustomCheckout,
+        statementNames: Array.isArray(data?.statementNames) ? data.statementNames : [],
         sessionId: String(data?.sessionId || ''),
         clientSecret: String(data?.clientSecret || ''),
         publishableKey: String(data?.publishableKey || ''),

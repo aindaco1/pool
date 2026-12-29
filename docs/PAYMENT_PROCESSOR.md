@@ -386,6 +386,42 @@ POST /admin/settle/:slug
 
 Use `ADMIN_SETTLEMENT_SECRET` for settlement automation when configured. It is narrower than `ADMIN_SECRET`.
 
+### Card statements
+
+The Worker reads the active Stripe account's shortened descriptor from
+`GET /v1/account` for the private campaign editor. When Stripe has no shortened
+descriptor, the preview uses the first 10 characters of the static descriptor.
+The account settings stay unchanged across projects.
+
+[Stripe's card format](https://docs.stripe.com/get-started/account/statement-descriptors)
+allows 22 characters including the prefix and `* `. The editor counts the
+remaining space and uses a 10-character limit if the prefix is unavailable.
+If a restricted key cannot read account settings, the editor still works.
+Stripe or the issuer may shorten the displayed text.
+
+The Worker takes the suffix from the published campaign at the first charge
+attempt. Without a valid override, the editor and Worker use the same
+10-character automatic name so checkout and settlement agree even without
+account access. They uppercase the title, fold accents and keep letters A–Z
+and digits. They add the short platform name with a hyphen when possible,
+then without the hyphen if that fits. Longer titles keep their first 10
+letters and digits. If the result has no letters, the platform name or
+Stripe account default applies.
+
+For example, if the static descriptor is `DUSTWAVE MERCH` and Stripe has no
+separate shortened descriptor, Tubers previews as `DUSTWAVE M* TUBERSPOOL`.
+
+The setup session only saves the card. Both settlement paths
+and updated-card retries set `statement_descriptor_suffix` on the PaymentIntent.
+Corrected payment sessions use `payment_intent_data.statement_descriptor_suffix`.
+The campaign title and platform name go in the separate payment description.
+
+Settlement groups and corrected-payment holds retain these parameters so
+retries with the same idempotency key survive later edits. Older in-flight
+requests keep their original parameters. No account lookup is required to
+charge. For a sandbox check, compare the preview with the resulting Charge's
+`calculated_statement_descriptor`. Verify each funded campaign separately.
+
 ### Repairing a missing customer link
 
 `POST /admin/backfill-customers/:slug` requires admin authorization and shares the

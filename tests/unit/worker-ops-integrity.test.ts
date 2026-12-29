@@ -1216,7 +1216,7 @@ describe('worker operational integrity', () => {
         return jsonResponse({
           campaigns: [
             {
-              ...campaignFixture,
+              ...campaignFixture, statement_descriptor_suffix: 'HAND-POOL',
               goal_deadline: '2020-01-01'
             }
           ]
@@ -1240,6 +1240,9 @@ describe('worker operational integrity', () => {
 
     expect(response.status).toBe(200);
     expect(mockStripeClient.paymentIntents.create).toHaveBeenCalledTimes(1);
+    const payment = mockStripeClient.paymentIntents.create.mock.calls[0][0];
+    expect(payment).toMatchObject({ statement_descriptor_suffix: 'HAND-POOL', description: 'Hand Relations - The Pool', amount: 3000000 });
+    expect(payment).not.toHaveProperty('statement_descriptor');
     const requestOptions = mockStripeClient.paymentIntents.create.mock.calls[0][1];
     expect(requestOptions.idempotencyKey).toMatch(/^settle:hand-relations:[a-f0-9]{48}$/);
   });
@@ -1258,10 +1261,11 @@ describe('worker operational integrity', () => {
     await kv.put('stats:hand-relations', JSON.stringify({
       campaignSlug: 'hand-relations', pledgedAmount: 3000000, pledgeCount: 1, tierCounts: {}, supportItems: {}, updatedAt: '2026-03-31T00:00:00.000Z'
     }));
+    let suffix = 'HAND-POOL';
     global.fetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url === 'https://pool.test/api/campaigns.json') {
-        return jsonResponse({ campaigns: [{ ...campaignFixture, goal_deadline: '2020-01-01' }] });
+        return jsonResponse({ campaigns: [{ ...campaignFixture, statement_descriptor_suffix: suffix, goal_deadline: '2020-01-01' }] });
       }
       throw new Error(`Unexpected fetch: ${url}`);
     }) as typeof fetch;
@@ -1280,11 +1284,18 @@ describe('worker operational integrity', () => {
     const group = await kv.get(groupKey as string, { type: 'json' });
     expect(group).toMatchObject({ status: 'submitted', attempts: 1, paymentIntentId: '' });
 
+    suffix = 'NEW NAME';
+    resetCampaignRuntimeStateForTests();
+    mockStripeClient.paymentIntents.create.mockRejectedValueOnce(new Error('network timeout'));
+    await settleRequest();
+    expect(mockStripeClient.paymentIntents.create.mock.calls[1]).toEqual(mockStripeClient.paymentIntents.create.mock.calls[0]);
+    expect(mockStripeClient.paymentIntents.create.mock.calls[1][0].statement_descriptor_suffix).toBe('HAND-POOL');
+
     vi.setSystemTime(new Date('2026-04-02T12:01:00.000Z'));
     const second = await settleRequest();
     expect(second.status).toBe(200);
     await expect(second.json()).resolves.toMatchObject({ needsAttention: 1, supportersCharged: 0 });
-    expect(mockStripeClient.paymentIntents.create).toHaveBeenCalledTimes(1);
+    expect(mockStripeClient.paymentIntents.create).toHaveBeenCalledTimes(2);
     expect(await kv.get('campaign-charged:hand-relations')).toBeNull();
   });
 

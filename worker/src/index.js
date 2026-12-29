@@ -106,7 +106,8 @@ import {
 } from './email-outbox.js';
 import { handleGetVotes, handlePostVote } from './routes/votes.js';
 import { verifyDuplicatePaymentEvidence, duplicateWithdrawalConflict, matchesRecoverySession, recoveryCheckout, payableRecovery, unpaidRecovery, onsiteRecoveryCheckout } from './duplicate-withdrawal.js';
-import { verifyStripeSignature, createStripeClient, listCustomerIntents } from './stripe.js';
+import { verifyStripeSignature, createStripeClient, listCustomerIntents, readCardPrefix } from './stripe.js';
+import { cardPaymentFields, cardStatementSettings, cardSuffix, guaranteedLength, normalizeCardSuffix } from './card-statement.js';
 import { resolvePaymentCustomer } from './payment-customer.js';
 import {
   MEDIA_MANIFEST_PATH,
@@ -2410,8 +2411,10 @@ function applyStripeFinancialsToPledges(pledges = [], paymentIntent = {}, financ
     ? allocateIntegerTotal(normalizedFinancials.feeAmount, pledges)
     : [];
 
+  const statement = getStripePaymentIntentCharge(paymentIntent)?.calculated_statement_descriptor || paymentIntent?.statement_descriptor_suffix;
   pledges.forEach((pledge, index) => {
     pledge.stripePaymentIntentId = normalizedFinancials.paymentIntentId || pledge.stripePaymentIntentId || stripeObjectId(paymentIntent);
+    if (statement) pledge.cardStatementName = statement;
     if (normalizedFinancials.chargeId) pledge.stripeChargeId = normalizedFinancials.chargeId;
     if (normalizedFinancials.balanceTransactionId) pledge.stripeBalanceTransactionId = normalizedFinancials.balanceTransactionId;
 
@@ -3603,6 +3606,7 @@ async function writeSettlementGroup(env, key, record) {
 
 async function resolveSettlementPaymentIntent(env, stripe, {
   campaignSlug,
+  campaign,
   pledges,
   amount,
   customerId,
@@ -3634,6 +3638,9 @@ async function resolveSettlementPaymentIntent(env, stripe, {
   group = {
     version: 1,
     status: 'submitted',
+    // Replays must send identical Stripe parameters, even after a campaign
+    // edit. Groups submitted before this feature keep omitting both fields.
+    cardStatement: group ? group.cardStatement : cardPaymentFields(env, campaign),
     campaignSlug,
     orderIds: pledges.map((pledge) => pledge.orderId).sort(),
     amount,
@@ -3649,6 +3656,7 @@ async function resolveSettlementPaymentIntent(env, stripe, {
 
   try {
     const paymentIntent = await stripe.paymentIntents.create(withStripeFinancialExpansion({
+      ...group.cardStatement,
       amount,
       currency: 'usd',
       customer: customerId,
@@ -5400,6 +5408,11 @@ function isSmokeStripeSecret(value) {
   return /^sk_(?:test|live)_smoke$/i.test(String(value || '').trim());
 }
 
+async function adminCardStatementSettings(env) {
+  const secret = getStripeKey(env);
+  return cardStatementSettings(env, isSmokeStripeSecret(secret) ? '' : await readCardPrefix(secret));
+}
+
 function getStripeWebhookSecret(env) {
   if (getAppMode(env) === 'test' && env.STRIPE_WEBHOOK_SECRET_TEST) {
     return env.STRIPE_WEBHOOK_SECRET_TEST;
@@ -6694,6 +6707,7 @@ async function recoverPledgeConfirmation(env, campaign, pledge) {
   await sendSupporterEmail(env, {
     _outboxDedupeKey: `supporter-confirmation:${orderId}`,
     email, campaignSlug, campaignTitle: campaign.title, preferredLang, subtotal, tax, taxDetails,
+    statementName: cardSuffix(env, campaign),
     shipping, tipAmount, tipPercent, token, instagramUrl: campaign.instagram,
     hasDecisions: campaign.has_decisions === true,
     pledgeItems: buildPledgeItemsPayload(campaign, { ...pledge, hasPhysical: hasPhysicalReward(pledge) }, pledge.bundleAddOns)
@@ -7177,6 +7191,7 @@ async function handleFirstPartyCheckoutStart(request, env) {
         sessionId: session.id,
         clientSecret: session.client_secret,
         publishableKey: stripePublishableKey,
+        statementNames: [...new Set(checkoutGroups.map(group => cardSuffix(env, group.campaign)).filter(Boolean))],
         orderId
       }, 200, env);
     }
@@ -7985,6 +8000,7 @@ async function persistFirstPartyCheckoutBundle({
         email,
         campaignSlug,
         campaignTitle,
+        statementName: cardSuffix(env, campaign),
         preferredLang: pledgeData.preferredLang,
         subtotal: canonicalContribution.totals.subtotal,
         tax: canonicalContribution.totals.tax,
@@ -8276,6 +8292,7 @@ async function completeRecoveryPayment(env, pledge, session, lock) {
   // Retrying the receipt must never roll back payment or append another settlement.
   const campaign = await getCampaign(env, campaignSlug);
   await sendChargeSuccessEmail(env, {
+    statementName: pledge.cardStatementName,
     _outboxDedupeKey: `recovery-receipt:${paymentId}`,
     email, campaignSlug, campaignTitle: campaign?.title || campaignSlug, preferredLang: pledge.preferredLang,
     subtotal: pledge.subtotal, tax: pledge.tax, taxDetails: getStoredTaxDetails(pledge),
@@ -8421,6 +8438,7 @@ async function processVerifiedStripeEvent(event, env, ctx, markStripeEventProces
                   try {
                     const retryStripe = createPoolStripeClient(env, { intent: 'payment_method_update_retry', orderId: existingPledge.orderId, campaignSlug });
                     const paymentIntent = await retryStripe.paymentIntents.create(withStripeFinancialExpansion({
+                      ...cardPaymentFields(env, pledgeCampaign),
                       amount: existingPledge.amount,
                       currency: 'usd',
                       customer: customerId,
@@ -8462,6 +8480,7 @@ async function processVerifiedStripeEvent(event, env, ctx, markStripeEventProces
                       });
 
                       await sendChargeSuccessEmail(env, {
+                        statementName: existingPledge.cardStatementName,
                         email: existingPledge.email,
                         campaignSlug: existingPledge.campaignSlug,
                         campaignTitle: pledgeCampaign.title || existingPledge.campaignSlug,
@@ -8722,6 +8741,7 @@ async function processVerifiedStripeEvent(event, env, ctx, markStripeEventProces
                   email,
                   campaignSlug,
                   campaignTitle,
+                  statementName: cardSuffix(env, campaign),
                   preferredLang: pledgeData.preferredLang,
                   subtotal: canonicalContribution.totals.subtotal,
                   tax: canonicalContribution.totals.tax,
@@ -9787,6 +9807,7 @@ async function settleCampaign(campaignSlug, env, options = {}) {
     try {
       const resolvedIntent = await resolveSettlementPaymentIntent(env, stripe, {
         campaignSlug,
+        campaign,
         pledges: supporter.pledges,
         amount: supporter.totalAmount,
         customerId: supporter.customerId,
@@ -9894,6 +9915,7 @@ async function settleCampaign(campaignSlug, env, options = {}) {
           }
 
         await sendChargeSuccessEmail(env, {
+          statementName: supporter.pledges[0].cardStatementName,
           email: supporter.email,
           campaignSlug,
           campaignTitle,
@@ -10365,6 +10387,7 @@ async function handleWithdrawDuplicate(request, campaignSlug, env) {
         adminEmail: auth.user.email, adminRole: auth.user.role
       });
       kept.paymentRecovery = { duplicateOrderId: orderId, duplicateAmount: duplicate.amount, amount: kept.amount,
+        cardStatement: cardPaymentFields(env, campaign),
         startedAt: body.startedAt, auditKey };
       await env.PLEDGES.put(`pledge:${keptOrderId}`, JSON.stringify(kept));
     }
@@ -10700,6 +10723,7 @@ async function handleSettleBatch(request, env) {
       try {
         const resolvedIntent = await resolveSettlementPaymentIntent(env, stripe, {
           campaignSlug,
+          campaign,
           pledges: data.pledges,
           amount: data.totalAmount,
           customerId,
@@ -10785,6 +10809,7 @@ async function handleSettleBatch(request, env) {
             }
 
             await sendChargeSuccessEmail(env, {
+              statementName: data.pledges[0].cardStatementName,
               email, campaignSlug, campaignTitle,
               preferredLang: data.pledges[0]?.preferredLang || DEFAULT_I18N_LANG,
               subtotal: combinedSubtotal, tax: combinedTax, shipping: combinedShipping, tipAmount: combinedTipAmount, tipPercent: derivePlatformTipPercent(combinedSubtotal, combinedTipAmount, 0, getMaxPlatformTipPercent(env)), amount: data.totalAmount,
@@ -12406,6 +12431,7 @@ async function handleTestEmail(request, env) {
     switch (type) {
       case 'supporter':
         await sendSupporterEmail(env, {
+          statementName: cardSuffix(env, campaign),
           email,
           campaignSlug: campaignSlug || 'hand-relations',
           campaignTitle,
@@ -12549,6 +12575,7 @@ async function handleTestEmail(request, env) {
 
       case 'charge-success':
         await sendChargeSuccessEmail(env, {
+          statementName: cardSuffix(env, campaign),
           email,
           campaignSlug: campaignSlug || 'hand-relations',
           campaignTitle,
@@ -12907,6 +12934,7 @@ const ADMIN_CAMPAIGN_SHIPPING_CHOICE_OPTIONS = [
 ];
 
 const ADMIN_CAMPAIGN_SETTING_SCHEMA = new Map([
+  ['statement_descriptor_suffix', { label: 'Card statement name', type: 'string', input: 'card-statement', help: 'Leave blank to use the suggested name from the campaign title. Banks may shorten the preview.' }],
   ['title', { label: 'Title', type: 'string', layoutGroup: 'campaign-title-creator', help: 'Public campaign title shown on campaign pages, cards, checkout, reports, and admin lists.' }],
   ['test_only', { label: 'Test campaign', type: 'boolean', layoutGroup: 'campaign-test-state', help: 'Keeps this campaign out of public production lists unless test campaigns are explicitly enabled.' }],
   ['creator_name', { label: 'Creator name', type: 'string', layoutGroup: 'campaign-title-creator', help: 'Public person, team, or organization credited as the campaign creator.' }],
@@ -13009,6 +13037,7 @@ function publicCampaignSettings(campaign = {}, env = {}) {
     goalDeadline: campaign.goal_deadline || '',
     goalAmount: campaign.goal_amount ?? '',
     charged: Boolean(campaign.charged),
+    statementDescriptorSuffix: campaign.statement_descriptor_suffix || '',
     shortBlurb: campaign.short_blurb || '',
     heroImage: campaign.hero_image || '',
     heroImageWide: campaign.hero_image_wide || '',
@@ -13094,6 +13123,7 @@ function campaignSettingsSection(campaign = {}, env = {}, options = {}) {
     ['Goal deadline', settings.goalDeadline, editableAdminSetting('goal_deadline', 'string', settings.slug)],
     ['Goal amount', settings.goalAmount, editableAdminSetting('goal_amount', 'number', settings.slug)],
     ['Charged', settings.charged, readOnlyAdminSettingHelp('Read-only flag showing whether this campaign has been marked as charged after fundraising.', 'campaign-goal-charged')],
+    ['Card statement name', settings.statementDescriptorSuffix, editableAdminSetting('statement_descriptor_suffix', 'string', settings.slug)],
     ['Test campaign', settings.testOnly, editableAdminSetting('test_only', 'boolean', settings.slug)],
     ['State', settings.effectiveState, readOnlyAdminSettingHelp('Current lifecycle state based on the campaign dates in the platform timezone.', 'campaign-test-state')],
     ['Single tier mode', settings.singleTierOnly, editableAdminSetting('single_tier_only', 'boolean', settings.slug)],
@@ -14445,11 +14475,12 @@ async function handleAdminSettings(request, env) {
   const github = working && env.GITHUB_TOKEN && !isLocalAdminRepoWritesEnabled(env);
   const list = directory => listGitHubDirectory(env, directory, { quiet: true });
   const liveListing = github ? list('_campaigns') : null;
-  const [campaigns, addOns, liveFiles, draftFiles] = await Promise.all([
+  const [campaigns, addOns, liveFiles, draftFiles, cardStatement] = await Promise.all([
     getAdminCampaigns(env, liveListing),
     auth.user.role === 'super_admin' ? getAddOns(env) : null,
     liveListing,
-    github ? list('_campaign_drafts') : null
+    github ? list('_campaign_drafts') : null,
+    adminCardStatementSettings(env)
   ]);
   const { adminUsers } = auth;
   timing('catalog');
@@ -14637,6 +14668,7 @@ async function handleAdminSettings(request, env) {
     scope: auth.user.role === 'super_admin' ? 'platform' : 'campaign',
     sections,
     campaigns: campaignSections,
+    cardStatement,
     writeBudget: adminReadBudget(),
     generatedAt: new Date().toISOString()
   }, 200, env, timing('sections'));
@@ -15087,6 +15119,12 @@ function normalizeAdminUsers(value, schema = {}) {
 
 function normalizeAdminSettingsValue(value, schema = {}) {
   const label = schema.label || 'Value';
+  if (schema.input === 'card-statement') {
+    const suffix = normalizeCardSuffix(value);
+    return suffix === null
+      ? { ok: false, error: `${label} must contain a letter and use only A–Z, numbers, spaces and hyphens.` }
+      : { ok: true, value: suffix };
+  }
   if (schema.type === 'boolean') {
     if (value === true || value === 'true') return { ok: true, value: true };
     if (value === false || value === 'false') return { ok: true, value: false };
@@ -15655,6 +15693,12 @@ async function validateAdminSettingsChanges(request, env, body = {}, options = {
     });
   });
 
+  // Most changes fit even the longest prefix and need no provider lookup.
+  const longer = normalized.filter(change => change.path === 'statement_descriptor_suffix' && change.value.length > guaranteedLength);
+  if (longer.length) {
+    const { maxLength } = await adminCardStatementSettings(env);
+    if (longer.some(change => change.value.length > maxLength)) errors.push(`Card statement name must be at most ${maxLength} characters.`);
+  }
   return {
     ok: errors.length === 0,
     auth,
@@ -22026,6 +22070,7 @@ async function handleRecoverCheckout(request, env) {
               email,
               campaignTitle,
               campaignSlug,
+              statementName: cardSuffix(env, campaign),
               preferredLang: pledge.preferredLang,
               subtotal: canonicalContribution.totals.subtotal,
               tax: canonicalContribution.totals.tax,

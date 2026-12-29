@@ -858,6 +858,7 @@ describe('cart provider shim', () => {
         return new Response(JSON.stringify({
           checkoutUiMode: 'custom',
           sessionId: 'cs_test_nm_mixed_123',
+          statementNames: ['SUNDER', 'HAND-POOL'],
           clientSecret: 'cs_test_nm_mixed_secret_123',
           publishableKey: 'pk_test_nm_mixed_123',
           orderId: 'pool-intent-nm-mixed-123'
@@ -1023,6 +1024,7 @@ describe('cart provider shim', () => {
       expect(root?.querySelector('[data-cart-checkout-summary-tax]')?.textContent).toBe('$0.98');
       expect(root?.querySelector('[data-cart-checkout-summary-shipping]')?.textContent).toBe('$1.90');
       expect(root?.querySelector('[data-cart-checkout-summary-total]')?.textContent).toBe('$16.53');
+      expect(root?.textContent).toContain('Your card statement may include SUNDER, HAND-POOL.');
       expect(root?.querySelector('[data-cart-confirm-custom-checkout]')).toBeTruthy();
     });
   });

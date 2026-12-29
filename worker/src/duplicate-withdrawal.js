@@ -117,7 +117,7 @@ function recoveryParams(pledge, title) {
     customer: pledge.stripeCustomerId,
     payment_method_types: ['card'],
     metadata: { recovery: 'failed_pair', campaignSlug, orderId },
-    payment_intent_data: { metadata: { campaignSlug, orderIds: orderId, pledgeCount: '1' } },
+    payment_intent_data: { ...pledge.paymentRecovery.cardStatement, metadata: { campaignSlug, orderIds: orderId, pledgeCount: '1' } },
     line_items: [{ quantity: 1, price_data: {
       currency: 'usd', unit_amount: pledge.amount,
       product_data: { name: `${title} — ${pledge.tierName || pledge.tierId}` }

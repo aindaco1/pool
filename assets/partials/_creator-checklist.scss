@@ -27,6 +27,14 @@
     margin-bottom: $space-xl;
   }
 
+  h2, h3, h4 {
+    scroll-margin-top: $space-lg;
+  }
+
+  > ol > li + li {
+    margin-top: $space-sm;
+  }
+
   h2 {
     margin-top: $space-4xl;
   }
@@ -64,6 +72,8 @@
   @media (min-width: 725px) {
     position: sticky;
     top: $space-lg;
+    max-height: calc(100vh - #{$space-lg * 2});
+    overflow-y: auto;
     padding-top: 0;
     border-top: 0;
   }
