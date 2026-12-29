@@ -107,7 +107,8 @@ import {
 import { handleGetVotes, handlePostVote } from './routes/votes.js';
 import { verifyDuplicatePaymentEvidence, duplicateWithdrawalConflict, matchesRecoverySession, recoveryCheckout, payableRecovery, unpaidRecovery, onsiteRecoveryCheckout } from './duplicate-withdrawal.js';
 import { verifyStripeSignature, createStripeClient, listCustomerIntents, readCardPrefix } from './stripe.js';
-import { cardPaymentFields, cardStatementSettings, cardSuffix, guaranteedLength, normalizeCardSuffix } from './card-statement.js';
+import { cardPaymentFields, cardStatementSettings, cardSuffix } from './card-statement.js';
+import { guaranteedLength, normalizeCardSuffix } from '../../shared/dust-wave-platform/packages/worker-core/src/card-statement.js';
 import { resolvePaymentCustomer } from './payment-customer.js';
 import {
   MEDIA_MANIFEST_PATH,
